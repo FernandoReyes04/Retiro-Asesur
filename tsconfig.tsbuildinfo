@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/fiscaloptimizer.tsx","./src/components/infoportal.tsx","./src/components/ley73calculator.tsx","./src/components/ley97calculator.tsx","./src/components/pprcalculator.tsx","./src/components/svgcharts.tsx","./src/engine/fiscalengine.ts","./src/engine/mexicoparams.ts","./src/engine/pensionengine.ts"],"version":"5.7.3"}
