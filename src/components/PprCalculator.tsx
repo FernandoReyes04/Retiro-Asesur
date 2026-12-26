@@ -186,7 +186,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
       `• Renta mensual estimada hoy: ${formatMXN(result.monthlyAnnuityTodayLow)} – ${formatMXN(result.monthlyAnnuityTodayHigh)}/mes`,
     ].join('\n');
 
-    return `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    return `https://wa.me/529811328190?text=${encodeURIComponent(msg)}`;
   }, [input, result, clientName, hasBridgeTramo, activeObjective]);
 
   const strategyModes: Array<{ id: PprStrategyMode; title: string; subtitle: string }> = [

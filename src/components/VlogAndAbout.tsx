@@ -306,8 +306,8 @@ export const AboutMeSection: React.FC<VlogAndAboutProps> = ({ advisorName, onSel
                 <ArrowRight className="w-4 h-4" />
               </button>
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(
-                  `Hola ${advisorName}, vi tu blog de Asesur Retiro y me gustaría revisar mi estrategia de retiro.`
+                href={`https://wa.me/529811328190?text=${encodeURIComponent(
+                  `Hola ${advisorName}, vi tu blog de Asesur Retiro y me gustaría agendar una asesoría para revisar mi estrategia de retiro.`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
