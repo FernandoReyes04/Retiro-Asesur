@@ -1205,39 +1205,72 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             </button>
 
             {showTable && (
-              <div className="overflow-x-auto border-t border-slate-100 max-h-80">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-500 sticky top-0">
-                    <tr>
-                      <th className="py-2.5 px-4 font-semibold">Año / Edad</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Aportación anual</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Aportado acum.</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Rango futuro</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Pesos de hoy</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 tabular-nums">
-                    {result.yearlyRows.slice(1).map((row) => (
-                      <tr key={row.year} className="hover:bg-slate-50/70">
-                        <td className="py-2 px-4 font-medium text-[#0B192C]">
-                          Año {row.year} ({row.age} años)
-                        </td>
-                        <td className="py-2 px-4 text-right text-slate-600">
-                          {row.annualContribution > 0 ? formatMXN(row.annualContribution) : '$0'}
-                        </td>
-                        <td className="py-2 px-4 text-right text-slate-600">
-                          {formatMXN(row.cumulativeContribution)}
-                        </td>
-                        <td className="py-2 px-4 text-right font-bold text-[#0B192C] whitespace-nowrap">
+              <div className="border-t border-slate-100 max-h-96 overflow-y-auto">
+                {/* Vista móvil: tarjetas limpias por año (cero scroll horizontal ni recortes) */}
+                <div className="sm:hidden divide-y divide-slate-100 tabular-nums">
+                  {result.yearlyRows.slice(1).map((row) => (
+                    <div key={row.year} className="px-4 py-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0B192C]">
+                          Año {row.year} · {row.age} años
+                        </span>
+                        <span className="text-xs font-extrabold text-[#0B192C] whitespace-nowrap">
                           {formatMXN(row.nominalBalanceLow)} – {formatMXN(row.nominalBalanceHigh)}
-                        </td>
-                        <td className="py-2 px-4 text-right text-[#0F766E] font-semibold">
-                          {formatMXN(row.realBalanceToday)}
-                        </td>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                        <span>
+                          Aportación:{' '}
+                          <strong className="text-slate-700">
+                            {row.annualContribution > 0 ? formatMXN(row.annualContribution) : '$0'}
+                          </strong>
+                        </span>
+                        <span>
+                          Acum: <strong className="text-slate-700">{formatMXN(row.cumulativeContribution)}</strong>
+                        </span>
+                        <span className="text-[#0F766E] font-semibold">
+                          Hoy: {formatMXN(row.realBalanceToday)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Vista tablet / escritorio: tabla completa de 5 columnas */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 text-slate-500 sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-4 font-semibold">Año / Edad</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Aportación anual</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Aportado acum.</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Rango futuro</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Pesos de hoy</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 tabular-nums">
+                      {result.yearlyRows.slice(1).map((row) => (
+                        <tr key={row.year} className="hover:bg-slate-50/70">
+                          <td className="py-2 px-4 font-medium text-[#0B192C]">
+                            Año {row.year} ({row.age} años)
+                          </td>
+                          <td className="py-2 px-4 text-right text-slate-600">
+                            {row.annualContribution > 0 ? formatMXN(row.annualContribution) : '$0'}
+                          </td>
+                          <td className="py-2 px-4 text-right text-slate-600">
+                            {formatMXN(row.cumulativeContribution)}
+                          </td>
+                          <td className="py-2 px-4 text-right font-bold text-[#0B192C] whitespace-nowrap">
+                            {formatMXN(row.nominalBalanceLow)} – {formatMXN(row.nominalBalanceHigh)}
+                          </td>
+                          <td className="py-2 px-4 text-right text-[#0F766E] font-semibold">
+                            {formatMXN(row.realBalanceToday)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
