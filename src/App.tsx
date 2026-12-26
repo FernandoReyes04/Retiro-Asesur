@@ -4,7 +4,6 @@ import {
   TrendingUp,
   Printer,
   Sparkles,
-  CheckCircle2,
   ArrowRight,
   ArrowLeft,
   BookOpen,
@@ -18,6 +17,7 @@ import { GuidePage, IndicatorsPage } from './components/InfoPortal';
 import { Ley97Calculator } from './components/Ley97Calculator';
 import { PprCalculator } from './components/PprCalculator';
 import { AboutMeSection, VlogSection } from './components/VlogAndAbout';
+import { LegalFooter } from './components/LegalFooter';
 import { PARAMS_2026 } from './engine/mexicoParams';
 import { formatMXN, formatMXNExact } from './engine/pensionEngine';
 
@@ -589,26 +589,8 @@ export function App() {
         {route === 'indicadores' && <IndicatorsPage onSelectTab={openSimulatorWithTab} />}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-200/80 bg-white mt-auto">
-        <div className="max-w-7xl 2xl:max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="space-y-1 max-w-2xl">
-            <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E]" />
-              ASESUR · Blog de Retiro y Simulador Patrimonial
-            </p>
-            <p className="leading-relaxed">
-              Las proyecciones son estimaciones ilustrativas basadas en la Ley del Seguro Social
-              1997, Reforma de Pensiones 2020, comisiones CONSAR 2026, UMA 2026 ($117.31) y Ley del
-              ISR (Arts. 93, 151 y 185). No constituyen resolución oficial del IMSS ni rendimiento
-              garantizado.
-            </p>
-          </div>
-          <div className="no-print text-xs font-semibold text-[#0B192C] shrink-0">
-            Asesor: <span className="text-[#C9963B]">{advisorName}</span>
-          </div>
-        </div>
-      </footer>
+      {/* Footer Legal Completo */}
+      <LegalFooter advisorName={advisorName} />
 
       {/* Mobile Sticky Bottom Tab Bar (solo dentro de la pantalla Simulador) */}
       {route === 'simulador' && (
