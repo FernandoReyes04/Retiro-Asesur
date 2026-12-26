@@ -1,21 +1,17 @@
 import React, { useRef, useState } from 'react';
 import {
-  Landmark,
   ShieldCheck,
   TrendingUp,
-  Receipt,
   Printer,
   User,
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
 import { InfoPortal } from './components/InfoPortal';
-import { Ley73Calculator } from './components/Ley73Calculator';
 import { Ley97Calculator } from './components/Ley97Calculator';
 import { PprCalculator } from './components/PprCalculator';
-import { FiscalOptimizer } from './components/FiscalOptimizer';
 
-type SimulatorTab = 'ley73' | 'ley97' | 'ppr' | 'fiscal';
+type SimulatorTab = 'ley97' | 'ppr';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<SimulatorTab>('ley97');
@@ -60,12 +56,6 @@ export function App() {
     SimulatorTab,
     { label: string; short: string; badge: string; icon: React.ReactNode }
   > = {
-    ley73: {
-      label: 'Ley 73 · IMSS & Mod. 40',
-      short: 'Ley 73',
-      badge: 'Antes de jul 1997',
-      icon: <Landmark className="w-4 h-4" />,
-    },
     ley97: {
       label: 'Ley 97 · AFORE y Brecha',
       short: 'Ley 97 / AFORE',
@@ -77,12 +67,6 @@ export function App() {
       short: 'PPR / Inversión',
       badge: 'Con o sin aportar',
       icon: <TrendingUp className="w-4 h-4" />,
-    },
-    fiscal: {
-      label: 'Optimizador Fiscal · PPR y GMM',
-      short: 'Fiscal PPR + GMM',
-      badge: 'SAT 2026',
-      icon: <Receipt className="w-4 h-4" />,
     },
   };
 
@@ -134,7 +118,7 @@ export function App() {
               Guía del Retiro
             </a>
             <a href="#herramientas" className="hover:text-[#0B192C] transition-colors">
-              Marco Legal 2026
+              Indicadores 2026
             </a>
           </nav>
 
@@ -167,11 +151,11 @@ export function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl 2xl:max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-10 lg:py-14 space-y-8 sm:space-y-14 lg:space-y-20">
-        {/* Centered Executive Hero (ultra-compact on phones, spacious on tablets & mega screens) */}
-        <section className="text-center max-w-4xl mx-auto no-print">
+        {/* Centered Executive Hero */}
+        <section className="text-center max-w-3xl mx-auto no-print">
           <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-[#8F651D] text-[10px] sm:text-xs font-semibold mb-2.5 sm:mb-5">
             <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            IMSS · CONSAR · SAT 2026
+            IMSS Ley 97 · CONSAR · LISR 2026
           </span>
 
           <h1 className="font-display text-[clamp(1.75rem,5.5vw,3.75rem)] text-[#0B192C] tracking-tight leading-[1.08]">
@@ -180,21 +164,22 @@ export function App() {
           </h1>
 
           <p className="mt-2 sm:mt-4 text-xs sm:text-sm lg:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Simulador interactivo de <strong>Asesur</strong>: proyecta tu pensión{' '}
-            <strong>sin seguir aportando</strong>, <strong>empezando hoy</strong>, con{' '}
-            <strong>Modalidad 40</strong>, <strong>AFORE</strong> o <strong>PPR + GMM</strong>.
+            Simulador interactivo de <strong>Asesur</strong>: proyecta tu retiro{' '}
+            <strong>sin seguir aportando</strong> o <strong>comenzando hoy</strong>, calcula tu
+            pensión <strong>AFORE Ley 97</strong>, detecta tu brecha y diseña tu{' '}
+            <strong>Plan Personal de Retiro (PPR)</strong>.
           </p>
 
-          {/* 4 Quick Scenario Pills: 2x2 on tablets, 4-col on desktop/ultrawide */}
-          <div className="hidden md:grid mt-7 lg:mt-8 grid-cols-2 xl:grid-cols-4 gap-3 text-left">
-            {(['ley73', 'ley97', 'ppr', 'fiscal'] as SimulatorTab[]).map((key) => {
+          {/* 2 Quick Scenario Cards (tablet & desktop) */}
+          <div className="hidden md:grid mt-7 lg:mt-8 grid-cols-2 gap-4 max-w-2xl mx-auto text-left">
+            {(['ley97', 'ppr'] as SimulatorTab[]).map((key) => {
               const item = tabMeta[key];
               const isSelected = activeTab === key;
               return (
                 <button
                   key={key}
                   onClick={() => jumpToSimulator(key)}
-                  className={`p-4 rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between ${
+                  className={`p-5 rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between ${
                     isSelected
                       ? 'bg-white border-[#0B192C] ring-2 ring-[#0B192C]/10 shadow-sm'
                       : 'bg-white/70 border-slate-200/90 hover:bg-white hover:border-slate-300'
@@ -204,16 +189,14 @@ export function App() {
                     <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 mb-2">
                       {item.badge}
                     </span>
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B192C]">
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-[#0B192C]">
                       {item.icon}
                       <span>{item.short}</span>
                     </div>
                   </div>
                   <p className="text-xs text-slate-500 mt-1.5 leading-snug">
-                    {key === 'ley73' && 'Sin aportar, cotizando o Mod. 40'}
-                    {key === 'ley97' && 'Saldo AFORE real, brecha y estrategia'}
-                    {key === 'ppr' && 'Solo capital, aportando o plazo fijo'}
-                    {key === 'fiscal' && 'Devolución SAT y costo real GMM/PPR'}
+                    {key === 'ley97' && 'Saldo AFORE real, brecha mensual y estrategia sugerida'}
+                    {key === 'ppr' && 'Solo capital inicial, aportando hoy o plazo fijo'}
                   </p>
                 </button>
               );
@@ -224,7 +207,7 @@ export function App() {
         {/* Core Interactive Simulator */}
         <section id="simulador" ref={simulatorRef} className="scroll-mt-20">
           {/* Simulator Header + Tabs */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 mb-4 sm:mb-6 no-print">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 mb-4 sm:mb-6 no-print">
             <div>
               <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#C9963B]">
                 Simulador Integral
@@ -235,15 +218,15 @@ export function App() {
             </div>
 
             {/* Segmented Tab Control (tablet & desktop; mobile uses sticky bottom tab bar) */}
-            <div className="hidden md:grid grid-cols-4 lg:inline-flex p-1 rounded-2xl bg-slate-200/70 border border-slate-200 w-full lg:w-auto gap-1">
-              {(['ley73', 'ley97', 'ppr', 'fiscal'] as SimulatorTab[]).map((tab) => {
+            <div className="hidden md:inline-flex p-1 rounded-2xl bg-slate-200/70 border border-slate-200 gap-1">
+              {(['ley97', 'ppr'] as SimulatorTab[]).map((tab) => {
                 const active = activeTab === tab;
                 return (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setActiveTab(tab)}
-                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-white text-[#0B192C] shadow-xs'
                         : 'text-slate-600 hover:text-[#0B192C]'
@@ -259,7 +242,6 @@ export function App() {
 
           {/* Active Calculator */}
           <div>
-            {activeTab === 'ley73' && <Ley73Calculator clientName={clientName} />}
             {activeTab === 'ley97' && (
               <Ley97Calculator
                 clientName={clientName}
@@ -269,11 +251,10 @@ export function App() {
             {activeTab === 'ppr' && (
               <PprCalculator clientName={clientName} externalPreset={pprPreset} />
             )}
-            {activeTab === 'fiscal' && <FiscalOptimizer clientName={clientName} />}
           </div>
         </section>
 
-        {/* Semi-static Informational Guide + 2026 Legal Params + Conservación Verifier */}
+        {/* Semi-static Informational Guide + 2026 Official Params */}
         <div className="no-print">
           <InfoPortal onSelectTab={jumpToSimulator} />
         </div>
@@ -289,9 +270,9 @@ export function App() {
             </p>
             <p className="leading-relaxed">
               Las proyecciones son estimaciones ilustrativas basadas en la Ley del Seguro Social
-              (1973 y 1997), Reforma de Pensiones 2020, comisiones CONSAR 2026, UMA 2026 ($117.31)
-              y Ley del ISR (Arts. 93, 151 y 185). No constituyen resolución oficial del IMSS ni
-              rendimiento garantizado.
+              1997, Reforma de Pensiones 2020, comisiones CONSAR 2026, UMA 2026 ($117.31) y Ley del
+              ISR (Arts. 93, 151 y 185). No constituyen resolución oficial del IMSS ni rendimiento
+              garantizado.
             </p>
           </div>
           <div className="no-print flex items-center gap-2 shrink-0">
@@ -305,18 +286,17 @@ export function App() {
           </div>
         </div>
       </footer>
-      {/* Mobile Sticky Bottom Tab Bar */}
+
+      {/* Mobile Sticky Bottom Tab Bar (2 wide, ultra-clean tabs) */}
       <nav
         aria-label="Selector de simulador móvil"
         className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(11,25,44,0.06)] safe-bottom no-print"
       >
-        <div className="grid grid-cols-4 gap-1 px-1.5 pt-1.5">
+        <div className="grid grid-cols-2 gap-2 px-3 pt-2">
           {(
             [
-              { id: 'ley73', label: 'Ley 73', icon: <Landmark className="w-4 h-4" /> },
-              { id: 'ley97', label: 'AFORE', icon: <ShieldCheck className="w-4 h-4" /> },
-              { id: 'ppr', label: 'PPR', icon: <TrendingUp className="w-4 h-4" /> },
-              { id: 'fiscal', label: 'Fiscal', icon: <Receipt className="w-4 h-4" /> },
+              { id: 'ley97', label: 'AFORE · Ley 97', icon: <ShieldCheck className="w-4 h-4" /> },
+              { id: 'ppr', label: 'PPR · Inversión', icon: <TrendingUp className="w-4 h-4" /> },
             ] as Array<{ id: SimulatorTab; label: string; icon: React.ReactNode }>
           ).map((item) => {
             const active = activeTab === item.id;
@@ -325,14 +305,14 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => jumpToSimulator(item.id)}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#0B192C] text-white'
-                    : 'text-slate-500 hover:text-[#0B192C]'
+                    : 'bg-slate-100 text-slate-600 hover:text-[#0B192C]'
                 }`}
               >
                 <span className={active ? 'text-[#E5B869]' : ''}>{item.icon}</span>
-                <span className="mt-0.5 leading-none">{item.label}</span>
+                <span>{item.label}</span>
               </button>
             );
           })}

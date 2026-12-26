@@ -16,6 +16,7 @@ import {
   formatMXN,
 } from '../engine/pensionEngine';
 import { DualLineChart } from './SvgCharts';
+import { NumericInput } from './NumericInput';
 
 interface PprCalculatorProps {
   clientName: string;
@@ -153,33 +154,30 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">Edad actual</label>
-              <input
-                type="number"
+              <NumericInput
                 min={18}
-                max={64}
+                max={70}
                 value={input.currentAge}
-                onChange={(e) => {
-                  const val = Math.max(18, Math.min(64, Number(e.target.value) || 18));
+                onChange={(val) =>
                   setInput((p) => ({
                     ...p,
                     currentAge: val,
-                    retirementAge: Math.max(val + 5, p.retirementAge),
-                  }));
-                }}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                    retirementAge: p.retirementAge <= val ? Math.min(80, val + 5) : p.retirementAge,
+                  }))
+                }
+                ariaLabel="Edad actual"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#C9963B]"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">Edad meta retiro</label>
-              <input
-                type="number"
-                min={input.currentAge + 3}
-                max={75}
+              <NumericInput
+                min={Math.min(75, input.currentAge + 1)}
+                max={85}
                 value={input.retirementAge}
-                onChange={(e) =>
-                  update('retirementAge', Math.max(input.currentAge + 3, Math.min(75, Number(e.target.value) || 65)))
-                }
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                onChange={(val) => update('retirementAge', val)}
+                ariaLabel="Edad meta de retiro"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#C9963B]"
               />
             </div>
           </div>
@@ -193,13 +191,12 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             </label>
             <div className="relative">
               <span className="absolute left-3.5 top-2.5 text-sm text-slate-400">$</span>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
-                step={25000}
                 value={input.initialCapital}
-                onChange={(e) => update('initialCapital', Math.max(0, Number(e.target.value) || 0))}
-                className="w-full rounded-xl border border-slate-200 pl-7 pr-4 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                onChange={(val) => update('initialCapital', val)}
+                ariaLabel="Capital inicial"
+                className="w-full rounded-xl border border-slate-200 pl-7 pr-4 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#C9963B]"
               />
             </div>
             {input.strategyMode === 'solo_capital' && (
@@ -243,13 +240,12 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                 </div>
                 <div className="relative">
                   <span className="absolute left-3.5 top-2.5 text-sm text-slate-400">$</span>
-                  <input
-                    type="number"
-                    min={500}
-                    step={500}
+                  <NumericInput
+                    min={0}
                     value={input.periodicContribution}
-                    onChange={(e) => update('periodicContribution', Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full rounded-xl border border-slate-200 pl-7 pr-4 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                    onChange={(val) => update('periodicContribution', val)}
+                    ariaLabel="Aportación periódica"
+                    className="w-full rounded-xl border border-slate-200 pl-7 pr-4 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#C9963B]"
                   />
                 </div>
                 {input.frequency === 'mensual' && (
@@ -358,26 +354,24 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">Rend. nominal anual (%)</label>
-                  <input
-                    type="number"
-                    step={0.5}
-                    min={4}
-                    max={14}
+                  <NumericInput
+                    allowDecimal
+                    min={0}
+                    max={25}
                     value={input.annualNominalReturn}
-                    onChange={(e) => update('annualNominalReturn', Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                    onChange={(val) => update('annualNominalReturn', val)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#C9963B]"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">Inflación (%)</label>
-                  <input
-                    type="number"
-                    step={0.5}
-                    min={1}
-                    max={10}
+                  <NumericInput
+                    allowDecimal
+                    min={0}
+                    max={15}
                     value={input.inflationRate}
-                    onChange={(e) => update('inflationRate', Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                    onChange={(val) => update('inflationRate', val)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#C9963B]"
                   />
                 </div>
                 <div>
@@ -396,13 +390,11 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">Ingreso anual bruto</label>
-                  <input
-                    type="number"
-                    step={50000}
-                    min={120000}
+                  <NumericInput
+                    min={0}
                     value={input.annualGrossIncome}
-                    onChange={(e) => update('annualGrossIncome', Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                    onChange={(val) => update('annualGrossIncome', val)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#C9963B]"
                   />
                 </div>
               </div>

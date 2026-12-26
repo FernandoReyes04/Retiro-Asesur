@@ -16,6 +16,7 @@ import {
   formatMXN,
 } from '../engine/pensionEngine';
 import { DualLineChart } from './SvgCharts';
+import { NumericInput } from './NumericInput';
 
 interface Ley97CalculatorProps {
   clientName: string;
@@ -151,24 +152,24 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Edad hoy</label>
-              <input
-                type="number"
+              <NumericInput
                 min={18}
                 max={64}
                 value={input.currentAge}
-                onChange={(e) => update('currentAge', Math.max(18, Math.min(64, Number(e.target.value) || 18)))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-[#0B192C] tabular-nums"
+                onChange={(val) => update('currentAge', val)}
+                ariaLabel="Edad actual"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Retiro</label>
-              <input
-                type="number"
+              <NumericInput
                 min={60}
-                max={70}
+                max={75}
                 value={input.retirementAge}
-                onChange={(e) => update('retirementAge', Math.max(60, Math.min(70, Number(e.target.value) || 65)))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-[#0B192C] tabular-nums"
+                onChange={(val) => update('retirementAge', val)}
+                ariaLabel="Edad de retiro"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
               />
             </div>
             <div>
@@ -192,13 +193,12 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-sm text-slate-400">$</span>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={10000}
                   value={input.currentAforeBalance}
-                  onChange={(e) => update('currentAforeBalance', Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full rounded-xl border border-slate-200 pl-7 pr-3 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                  onChange={(val) => update('currentAforeBalance', val)}
+                  ariaLabel="Saldo AFORE actual"
+                  className="w-full rounded-xl border border-slate-200 pl-7 pr-3 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
                 />
               </div>
             </div>
@@ -206,14 +206,13 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Semanas cotizadas
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
-                max={2000}
-                step={10}
+                max={2500}
                 value={input.currentWeeks}
-                onChange={(e) => update('currentWeeks', Math.max(0, Number(e.target.value) || 0))}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                onChange={(val) => update('currentWeeks', val)}
+                ariaLabel="Semanas cotizadas"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
               />
             </div>
           </div>
@@ -226,13 +225,12 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-sm text-slate-400">$</span>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={1000}
                   value={input.monthlySalaryGross}
-                  onChange={(e) => update('monthlySalaryGross', Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full rounded-xl border border-slate-200 pl-7 pr-3 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                  onChange={(val) => update('monthlySalaryGross', val)}
+                  ariaLabel="Salario mensual IMSS"
+                  className="w-full rounded-xl border border-slate-200 pl-7 pr-3 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
                 />
               </div>
             </div>
@@ -242,13 +240,12 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-sm text-teal-600">$</span>
-                <input
-                  type="number"
-                  min={5000}
-                  step={1000}
+                <NumericInput
+                  min={0}
                   value={input.desiredMonthlyIncomeToday}
-                  onChange={(e) => update('desiredMonthlyIncomeToday', Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full rounded-xl border border-teal-200 bg-teal-50/40 pl-7 pr-3 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums"
+                  onChange={(val) => update('desiredMonthlyIncomeToday', val)}
+                  ariaLabel="Ingreso mensual deseado"
+                  className="w-full rounded-xl border border-teal-200 bg-teal-50/40 pl-7 pr-3 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
                 />
               </div>
             </div>
@@ -294,37 +291,33 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">Rend. real AFORE (%)</label>
-                  <input
-                    type="number"
-                    step={0.1}
-                    min={1}
-                    max={9}
+                  <NumericInput
+                    allowDecimal
+                    min={0}
+                    max={15}
                     value={input.realReturnRate}
-                    onChange={(e) => update('realReturnRate', Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                    onChange={(val) => update('realReturnRate', val)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#0F766E]"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">Inflación anual (%)</label>
-                  <input
-                    type="number"
-                    step={0.5}
-                    min={1}
-                    max={10}
+                  <NumericInput
+                    allowDecimal
+                    min={0}
+                    max={15}
                     value={input.inflationRate}
-                    onChange={(e) => update('inflationRate', Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                    onChange={(val) => update('inflationRate', val)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#0F766E]"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">Ahorro voluntario/mes</label>
-                  <input
-                    type="number"
-                    step={500}
+                  <NumericInput
                     min={0}
                     value={input.voluntaryMonthlyAfore}
-                    onChange={(e) => update('voluntaryMonthlyAfore', Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                    onChange={(val) => update('voluntaryMonthlyAfore', val)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#0F766E]"
                   />
                 </div>
                 <div>
