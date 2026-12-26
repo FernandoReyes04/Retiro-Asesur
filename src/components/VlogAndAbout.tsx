@@ -249,7 +249,7 @@ export const AboutMeSection: React.FC<VlogAndAboutProps> = ({ advisorName, onSel
           {/* Avatar & Identity Card */}
           <div className="lg:col-span-4 flex flex-col items-center lg:items-start text-center lg:text-left">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-br from-[#0B192C] to-[#1a365d] text-[#E5B869] flex items-center justify-center font-display text-4xl shadow-md border-4 border-amber-50">
-              AS
+              GR
             </div>
             <span className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#C9963B]">
               Sobre mí · Asesur

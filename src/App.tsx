@@ -3,7 +3,6 @@ import {
   ShieldCheck,
   TrendingUp,
   Printer,
-  User,
   Sparkles,
   CheckCircle2,
   ArrowDown,
@@ -27,8 +26,8 @@ const NAV_ITEMS = [
 
 export function App() {
   const [activeTab, setActiveTab] = useState<SimulatorTab>('ppr');
-  const [clientName, setClientName] = useState('Cliente Asesur');
-  const [advisorName, setAdvisorName] = useState('Asesor Patrimonial Asesur');
+  const clientName = 'Cliente Asesur';
+  const advisorName = 'Gerardo Reyes';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pprPreset, setPprPreset] = useState<{
     monthly: number;
@@ -141,26 +140,13 @@ export function App() {
 
           {/* Right actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden lg:flex items-center gap-1.5 bg-slate-100/90 border border-slate-200/80 rounded-xl px-3 py-1.5">
-              <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <input
-                type="text"
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                placeholder="Nombre del cliente"
-                aria-label="Nombre del cliente"
-                className="bg-transparent text-xs font-semibold text-[#0B192C] w-32 focus:outline-none"
-              />
-            </div>
-
             <button
               type="button"
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-[#0B192C] hover:bg-[#162b47] text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
             >
               <Printer className="w-3.5 h-3.5 text-[#E5B869]" />
-              <span className="hidden sm:inline">PDF</span>
-              <span className="sm:hidden">PDF</span>
+              <span>PDF</span>
             </button>
 
             <button
@@ -306,14 +292,8 @@ export function App() {
               garantizado.
             </p>
           </div>
-          <div className="no-print flex items-center gap-2 shrink-0">
-            <label className="text-[11px] text-slate-400">Asesor:</label>
-            <input
-              type="text"
-              value={advisorName}
-              onChange={(e) => setAdvisorName(e.target.value)}
-              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#0B192C] w-44 focus:outline-none focus:border-[#0B192C]"
-            />
+          <div className="no-print text-xs font-semibold text-[#0B192C] shrink-0">
+            Asesor: <span className="text-[#C9963B]">{advisorName}</span>
           </div>
         </div>
       </footer>
