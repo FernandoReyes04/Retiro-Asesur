@@ -363,11 +363,19 @@ export interface Ley97Result {
   minWeeksRequired: number;
   projectedWeeks: number;
   meetsWeeksRequirement: boolean;
-  // Escenario seleccionado
+  // Escenario seleccionado (con margen de aproximación conservador–optimista ±0.8% real)
   aforeBalanceTodayPesos: number;
+  aforeBalanceTodayLow: number;
+  aforeBalanceTodayHigh: number;
   aforeBalanceFuturePesos: number;
+  aforeBalanceFutureLow: number;
+  aforeBalanceFutureHigh: number;
   estimatedMonthlyPensionToday: number;
+  estimatedMonthlyPensionTodayLow: number;
+  estimatedMonthlyPensionTodayHigh: number;
   estimatedMonthlyPensionFuture: number;
+  realReturnLowPct: number;
+  realReturnHighPct: number;
   replacementRatePct: number;
   appliesFondoBienestar: boolean;
   // Escenario comparativo sin seguir aportando (para mostrar siempre el contraste)
@@ -409,11 +417,17 @@ export function calculateLey97(input: Ley97Input): Ley97Result {
   const projectedWeeks = input.currentWeeks + addedWeeks;
   const meetsWeeksRequirement = projectedWeeks >= minWeeksRequired;
 
-  // Tasa real neta AFORE (rendimiento real menos comisión anual)
+  // Tasa real neta AFORE (rendimiento real menos comisión anual) + banda conservador/optimista (±0.8%)
+  const realReturnLowPct = Math.max(1.0, Number((input.realReturnRate - 0.8).toFixed(1)));
+  const realReturnHighPct = Number((input.realReturnRate + 0.8).toFixed(1));
   const netRealAnnual = Math.max(-0.02, (input.realReturnRate - afore.commission) / 100);
+  const netRealLow = Math.max(-0.02, (realReturnLowPct - afore.commission) / 100);
+  const netRealHigh = Math.max(-0.02, (realReturnHighPct - afore.commission) / 100);
   const infFactor = Math.pow(1 + input.inflationRate / 100, yearsToRetirement);
 
   let balanceToday = input.currentAforeBalance;
+  let balanceTodayLow = input.currentAforeBalance;
+  let balanceTodayHigh = input.currentAforeBalance;
   let noContribToday = input.currentAforeBalance;
   let contribCumToday = input.currentAforeBalance;
 
@@ -451,6 +465,10 @@ export function calculateLey97(input: Ley97Input): Ley97Result {
       input.contribMode === 'cotizando' ? input.voluntaryMonthlyAfore * 12 : 0;
 
     balanceToday = balanceToday * (1 + netRealAnnual) + annualMandatoryToday + annualVoluntaryToday;
+    balanceTodayLow =
+      balanceTodayLow * (1 + netRealLow) + annualMandatoryToday + annualVoluntaryToday;
+    balanceTodayHigh =
+      balanceTodayHigh * (1 + netRealHigh) + annualMandatoryToday + annualVoluntaryToday;
     noContribToday = noContribToday * (1 + netRealAnnual);
     contribCumToday += annualMandatoryToday + annualVoluntaryToday;
 
@@ -473,6 +491,8 @@ export function calculateLey97(input: Ley97Input): Ley97Result {
   const pvFactor = annuityPresentValueFactor(input.retirementRealReturn, retirementYears);
 
   let estimatedMonthlyPensionToday = balanceToday / pvFactor;
+  let estimatedMonthlyPensionTodayLow = balanceTodayLow / pvFactor;
+  let estimatedMonthlyPensionTodayHigh = balanceTodayHigh / pvFactor;
   const noContribPensionToday = noContribToday / pvFactor;
 
   // Evaluar Pensión Garantizada Ley 97 y Fondo de Pensiones para el Bienestar
@@ -483,21 +503,32 @@ export function calculateLey97(input: Ley97Input): Ley97Result {
     if (estimatedMonthlyPensionToday < pgFloor) {
       estimatedMonthlyPensionToday = pgFloor;
     }
+    if (estimatedMonthlyPensionTodayLow < pgFloor) {
+      estimatedMonthlyPensionTodayLow = pgFloor;
+    }
+    if (estimatedMonthlyPensionTodayHigh < pgFloor) {
+      estimatedMonthlyPensionTodayHigh = pgFloor;
+    }
     // Fondo de Pensiones para el Bienestar: si cumple 65+ años y último salario <= tope IMSS
     if (
       input.retirementAge >= 65 &&
       input.monthlySalaryGross <= PARAMS_2026.fondoBienestarTopeMensual2026 &&
       estimatedMonthlyPensionToday < input.monthlySalaryGross
     ) {
-      estimatedMonthlyPensionToday = Math.min(
+      const targetBienestar = Math.min(
         input.monthlySalaryGross,
         PARAMS_2026.fondoBienestarTopeMensual2026
       );
+      estimatedMonthlyPensionToday = targetBienestar;
+      estimatedMonthlyPensionTodayLow = Math.max(estimatedMonthlyPensionTodayLow, targetBienestar);
+      estimatedMonthlyPensionTodayHigh = Math.max(estimatedMonthlyPensionTodayHigh, targetBienestar);
       appliesFondoBienestar = true;
     }
   }
 
   const aforeBalanceFuturePesos = balanceToday * infFactor;
+  const aforeBalanceFutureLow = balanceTodayLow * infFactor;
+  const aforeBalanceFutureHigh = balanceTodayHigh * infFactor;
   const estimatedMonthlyPensionFuture = estimatedMonthlyPensionToday * infFactor;
   const replacementRatePct =
     input.monthlySalaryGross > 0
@@ -545,9 +576,17 @@ export function calculateLey97(input: Ley97Input): Ley97Result {
     projectedWeeks,
     meetsWeeksRequirement,
     aforeBalanceTodayPesos: balanceToday,
+    aforeBalanceTodayLow: balanceTodayLow,
+    aforeBalanceTodayHigh: balanceTodayHigh,
     aforeBalanceFuturePesos,
+    aforeBalanceFutureLow,
+    aforeBalanceFutureHigh,
     estimatedMonthlyPensionToday,
+    estimatedMonthlyPensionTodayLow,
+    estimatedMonthlyPensionTodayHigh,
     estimatedMonthlyPensionFuture,
+    realReturnLowPct,
+    realReturnHighPct,
     replacementRatePct,
     appliesFondoBienestar,
     noContribBalanceToday: noContribToday,
@@ -594,27 +633,60 @@ export interface PprYearRow {
   annualContribution: number;
   cumulativeContribution: number;
   nominalBalance: number;
+  nominalBalanceLow: number;
+  nominalBalanceHigh: number;
   realBalanceToday: number;
   cumulativeTaxSavings: number;
+}
+
+export interface PprDelayRow {
+  delayYears: number;
+  lostNominalLow: number;
+  lostNominalHigh: number;
+  lostRealTodayLow: number;
+  lostRealTodayHigh: number;
 }
 
 export interface PprResult {
   horizonYears: number;
   effectiveContributionYears: number;
+  // Banda de aproximación (escenario conservador – optimista ±1.0% nominal)
+  returnLowPct: number;
+  returnHighPct: number;
   finalNominalBalance: number;
+  finalNominalLow: number;
+  finalNominalHigh: number;
   finalRealBalanceToday: number;
+  finalRealLow: number;
+  finalRealHigh: number;
+  // Al término del plazo de aportación (cuando aporta N años y deja crecer)
+  atContribEndNominalLow: number;
+  atContribEndNominalHigh: number;
+  atContribEndRealLow: number;
+  atContribEndRealHigh: number;
+  // Camino B: si continuara aportando hasta la edad meta
+  continueAllNominalLow: number;
+  continueAllNominalHigh: number;
   totalContributedNominal: number;
+  totalContributedTodayPesos: number;
+  pocketSharePct: number; // % De tu bolsillo vs crecimiento
+  growthSharePct: number;
   totalInterestGenerated: number;
   growthMultiple: number;
+  growthMultipleLow: number;
+  growthMultipleHigh: number;
   monthlyAnnuityNominal: number;
   monthlyAnnuityTodayPesos: number;
+  monthlyAnnuityTodayLow: number;
+  monthlyAnnuityTodayHigh: number;
   // Beneficio fiscal
   firstYearDeductibleAmount: number;
   firstYearTaxReturn: number;
   totalTaxSavingsNominal: number;
   fiscalHeadline: string;
   fiscalLegalNote: string;
-  // Costo de posponer
+  // Costo de posponer (1, 2, 3 y 5 años)
+  delayComparison: PprDelayRow[];
   costOfDelay5YearsLoss: number;
   costOfDelay5YearsExtraMonthly: number;
   yearlyRows: PprYearRow[];
@@ -643,15 +715,32 @@ export function calculatePpr(input: PprInput): PprResult {
       ? Math.min(horizonYears, Math.max(1, input.contributionYears))
       : horizonYears;
 
+  const returnLowPct = Math.max(1.0, Number((input.annualNominalReturn - 1.0).toFixed(1)));
+  const returnHighPct = Number((input.annualNominalReturn + 1.0).toFixed(1));
   const rAnnual = input.annualNominalReturn / 100;
+  const rLowAnnual = returnLowPct / 100;
+  const rHighAnnual = returnHighPct / 100;
+
   const rPeriod = Math.pow(1 + rAnnual, 1 / periodsPerYear) - 1;
+  const rPeriodLow = Math.pow(1 + rLowAnnual, 1 / periodsPerYear) - 1;
+  const rPeriodHigh = Math.pow(1 + rHighAnnual, 1 / periodsPerYear) - 1;
   const inf = input.inflationRate / 100;
 
   let balance = input.initialCapital;
+  let balanceLow = input.initialCapital;
+  let balanceHigh = input.initialCapital;
+  let continueAllLow = input.initialCapital;
+  let continueAllHigh = input.initialCapital;
   let cumContrib = input.initialCapital;
+  let cumContribToday = input.initialCapital;
   let cumTaxSavings = 0;
   let firstYearDeductibleAmount = 0;
   let firstYearTaxReturn = 0;
+
+  let atContribEndNominalLow = input.initialCapital;
+  let atContribEndNominalHigh = input.initialCapital;
+  let atContribEndRealLow = input.initialCapital;
+  let atContribEndRealHigh = input.initialCapital;
 
   const yearlyRows: PprYearRow[] = [
     {
@@ -660,6 +749,8 @@ export function calculatePpr(input: PprInput): PprResult {
       annualContribution: input.initialCapital,
       cumulativeContribution: input.initialCapital,
       nominalBalance: balance,
+      nominalBalanceLow: balanceLow,
+      nominalBalanceHigh: balanceHigh,
       realBalanceToday: balance,
       cumulativeTaxSavings: 0,
     },
@@ -668,16 +759,31 @@ export function calculatePpr(input: PprInput): PprResult {
   for (let yr = 1; yr <= horizonYears; yr++) {
     const infFactorYr = Math.pow(1 + inf, yr - 1);
     const isContributing = yr <= effectiveContributionYears;
-    const periodAmount = isContributing
-      ? input.periodicContribution * (input.growWithInflation ? infFactorYr : 1)
-      : 0;
+    const basePeriodAmount =
+      input.periodicContribution * (input.growWithInflation ? infFactorYr : 1);
+    const periodAmount = isContributing ? basePeriodAmount : 0;
 
     let annualContrib = 0;
     for (let p = 0; p < periodsPerYear; p++) {
       balance = (balance + periodAmount) * (1 + rPeriod);
+      balanceLow = (balanceLow + periodAmount) * (1 + rPeriodLow);
+      balanceHigh = (balanceHigh + periodAmount) * (1 + rPeriodHigh);
+      // Camino B (continuar aportando todo el horizonte)
+      const contAmt = input.strategyMode === 'solo_capital' ? 0 : basePeriodAmount;
+      continueAllLow = (continueAllLow + contAmt) * (1 + rPeriodLow);
+      continueAllHigh = (continueAllHigh + contAmt) * (1 + rPeriodHigh);
       annualContrib += periodAmount;
     }
     cumContrib += annualContrib;
+    cumContribToday += annualContrib / Math.pow(1 + inf, yr);
+
+    if (yr === effectiveContributionYears) {
+      const defEnd = Math.pow(1 + inf, yr);
+      atContribEndNominalLow = balanceLow;
+      atContribEndNominalHigh = balanceHigh;
+      atContribEndRealLow = balanceLow / defEnd;
+      atContribEndRealHigh = balanceHigh / defEnd;
+    }
 
     // Beneficio fiscal anual según modalidad
     let deductibleThisYear = 0;
@@ -707,28 +813,43 @@ export function calculatePpr(input: PprInput): PprResult {
       annualContribution: annualContrib,
       cumulativeContribution: cumContrib,
       nominalBalance: balance,
+      nominalBalanceLow: balanceLow,
+      nominalBalanceHigh: balanceHigh,
       realBalanceToday,
       cumulativeTaxSavings: cumTaxSavings,
     });
   }
 
+  const totalInfFactor = Math.pow(1 + inf, horizonYears);
   const finalNominalBalance = balance;
-  const finalRealBalanceToday = balance / Math.pow(1 + inf, horizonYears);
+  const finalNominalLow = balanceLow;
+  const finalNominalHigh = balanceHigh;
+  const finalRealBalanceToday = balance / totalInfFactor;
+  const finalRealLow = balanceLow / totalInfFactor;
+  const finalRealHigh = balanceHigh / totalInfFactor;
+
   const totalInterestGenerated = Math.max(0, finalNominalBalance - cumContrib);
   const growthMultiple = cumContrib > 0 ? finalNominalBalance / cumContrib : 0;
+  const growthMultipleLow = cumContrib > 0 ? finalNominalLow / cumContrib : 0;
+  const growthMultipleHigh = cumContrib > 0 ? finalNominalHigh / cumContrib : 0;
+
+  const pocketSharePct =
+    finalNominalBalance > 0 ? Math.min(100, (cumContrib / finalNominalBalance) * 100) : 100;
+  const growthSharePct = Math.max(0, 100 - pocketSharePct);
 
   // Renta vitalicia / retiro programado ilustrativo (25 años hombre, 27 años mujer, 2% real)
   const payoutYears = input.gender === 'mujer' ? 27 : 25;
   const pvFactor = annuityPresentValueFactor(2.0, payoutYears);
   const monthlyAnnuityTodayPesos = finalRealBalanceToday / pvFactor;
-  const monthlyAnnuityNominal = monthlyAnnuityTodayPesos * Math.pow(1 + inf, horizonYears);
+  const monthlyAnnuityTodayLow = finalRealLow / pvFactor;
+  const monthlyAnnuityTodayHigh = finalRealHigh / pvFactor;
+  const monthlyAnnuityNominal = monthlyAnnuityTodayPesos * totalInfFactor;
 
-  // Costo de posponer 5 años (si horizonte > 6)
-  let costOfDelay5YearsLoss = 0;
-  let costOfDelay5YearsExtraMonthly = 0;
-  if (horizonYears > 6) {
-    const delayedHorizon = horizonYears - 5;
-    let delayedBal = input.initialCapital;
+  // Costo de posponer 1, 2, 3 y 5 años (medido a la misma edad meta)
+  const simulateDelayed = (delayYrs: number, periodRate: number) => {
+    const delayedHorizon = horizonYears - delayYrs;
+    if (delayedHorizon <= 0) return 0;
+    let b = input.initialCapital;
     const delayedContribYears = Math.min(delayedHorizon, effectiveContributionYears);
     for (let yr = 1; yr <= delayedHorizon; yr++) {
       const isC = yr <= delayedContribYears;
@@ -736,14 +857,36 @@ export function calculatePpr(input: PprInput): PprResult {
         ? input.periodicContribution * (input.growWithInflation ? Math.pow(1 + inf, yr - 1) : 1)
         : 0;
       for (let p = 0; p < periodsPerYear; p++) {
-        delayedBal = (delayedBal + periodAmt) * (1 + rPeriod);
+        b = (b + periodAmt) * (1 + periodRate);
       }
     }
+    return b;
+  };
+
+  const delayComparison: PprDelayRow[] = [1, 2, 3, 5]
+    .filter((d) => horizonYears > d + 1)
+    .map((d) => {
+      const delLow = simulateDelayed(d, rPeriodLow);
+      const delHigh = simulateDelayed(d, rPeriodHigh);
+      const lostNominalLow = Math.max(0, finalNominalLow - delLow);
+      const lostNominalHigh = Math.max(0, finalNominalHigh - delHigh);
+      return {
+        delayYears: d,
+        lostNominalLow,
+        lostNominalHigh,
+        lostRealTodayLow: lostNominalLow / totalInfFactor,
+        lostRealTodayHigh: lostNominalHigh / totalInfFactor,
+      };
+    });
+
+  let costOfDelay5YearsLoss = 0;
+  let costOfDelay5YearsExtraMonthly = 0;
+  if (horizonYears > 6) {
+    const delayedBal = simulateDelayed(5, rPeriod);
     costOfDelay5YearsLoss = Math.max(0, finalNominalBalance - delayedBal);
 
-    // Cuánto más al mes necesitaría aportar en el horizonte reducido para alcanzar la misma meta
     const rMo = Math.pow(1 + rAnnual, 1 / 12) - 1;
-    const mShort = delayedHorizon * 12;
+    const mShort = (horizonYears - 5) * 12;
     const mFull = horizonYears * 12;
     if (rMo > 0 && input.strategyMode !== 'solo_capital') {
       const reqShort = (finalNominalBalance * rMo) / (Math.pow(1 + rMo, mShort) - 1);
@@ -771,18 +914,38 @@ export function calculatePpr(input: PprInput): PprResult {
   return {
     horizonYears,
     effectiveContributionYears,
+    returnLowPct,
+    returnHighPct,
     finalNominalBalance,
+    finalNominalLow,
+    finalNominalHigh,
     finalRealBalanceToday,
+    finalRealLow,
+    finalRealHigh,
+    atContribEndNominalLow,
+    atContribEndNominalHigh,
+    atContribEndRealLow,
+    atContribEndRealHigh,
+    continueAllNominalLow: continueAllLow,
+    continueAllNominalHigh: continueAllHigh,
     totalContributedNominal: cumContrib,
+    totalContributedTodayPesos: cumContribToday,
+    pocketSharePct,
+    growthSharePct,
     totalInterestGenerated,
     growthMultiple,
+    growthMultipleLow,
+    growthMultipleHigh,
     monthlyAnnuityNominal,
     monthlyAnnuityTodayPesos,
+    monthlyAnnuityTodayLow,
+    monthlyAnnuityTodayHigh,
     firstYearDeductibleAmount,
     firstYearTaxReturn,
     totalTaxSavingsNominal: cumTaxSavings,
     fiscalHeadline,
     fiscalLegalNote,
+    delayComparison,
     costOfDelay5YearsLoss,
     costOfDelay5YearsExtraMonthly,
     yearlyRows,

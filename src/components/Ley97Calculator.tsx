@@ -373,29 +373,35 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
             </div>
           </div>
 
-          {/* 3 Key AFORE Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 print-break-avoid">
+          {/* 3 Key AFORE Metrics (con rango de aproximación conservador–optimista) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 print-break-avoid">
             <div className="min-w-0 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs">
-              <p className="text-[11px] sm:text-xs font-medium text-slate-500">Saldo AFORE al retiro</p>
-              <p className="text-[clamp(1.05rem,4.5vw,1.5rem)] font-extrabold text-[#0B192C] tabular-nums mt-1 break-words">
-                {formatMXN(result.aforeBalanceTodayPesos)}
+              <p className="text-[11px] sm:text-xs font-medium text-slate-500">
+                Saldo AFORE aprox. ({result.realReturnLowPct}%–{result.realReturnHighPct}% real)
+              </p>
+              <p className="text-[clamp(1rem,3.8vw,1.25rem)] font-extrabold text-[#0B192C] tabular-nums mt-1 leading-snug">
+                {formatMXN(result.aforeBalanceTodayLow)} – {formatMXN(result.aforeBalanceTodayHigh)}
               </p>
               <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1 tabular-nums">
-                Hoy · Fut: {formatMXN(result.aforeBalanceFuturePesos)}
+                Pesos de hoy · Fut: {formatMXN(result.aforeBalanceFutureLow)} –{' '}
+                {formatMXN(result.aforeBalanceFutureHigh)}
               </p>
             </div>
 
             <div className="min-w-0 bg-[#0B192C] text-white rounded-2xl p-3.5 sm:p-5 shadow-xs">
-              <p className="text-[11px] sm:text-xs font-medium text-slate-300">Pensión mensual est.</p>
-              <p className="text-[clamp(1.05rem,4.5vw,1.5rem)] font-extrabold text-white tabular-nums mt-1 break-words">
-                {formatMXN(result.estimatedMonthlyPensionToday)}
+              <p className="text-[11px] sm:text-xs font-medium text-slate-300">
+                Pensión mensual aprox. (hoy)
+              </p>
+              <p className="text-[clamp(1.05rem,4vw,1.3rem)] font-extrabold text-white tabular-nums mt-1 leading-snug">
+                {formatMXN(result.estimatedMonthlyPensionTodayLow)} –{' '}
+                {formatMXN(result.estimatedMonthlyPensionTodayHigh)}
               </p>
               <p className="text-[10px] sm:text-[11px] text-[#E5B869] mt-1 tabular-nums">
-                Hoy · Fut: {formatMXN(result.estimatedMonthlyPensionFuture)}
+                Estimado medio: {formatMXN(result.estimatedMonthlyPensionToday)}/mes
               </p>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs flex sm:block items-center justify-between">
+            <div className="min-w-0 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs flex sm:block items-center justify-between">
               <div>
                 <p className="text-[11px] sm:text-xs font-medium text-slate-500">Tasa de reemplazo</p>
                 <p className="text-[10px] sm:text-[11px] text-slate-400 sm:hidden">

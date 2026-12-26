@@ -6,6 +6,8 @@ export interface DualCurvePoint {
   primary: number;
   secondary: number;
   tertiary?: number;
+  bandLow?: number;
+  bandHigh?: number;
 }
 
 interface DualLineChartProps {
@@ -39,9 +41,13 @@ export const DualLineChart: React.FC<DualLineChartProps> = ({
   const innerW = width - padLeft - padRight;
   const innerH = height - padTop - padBottom;
 
-  const allValues = data.flatMap((d) =>
-    d.tertiary !== undefined ? [d.primary, d.secondary, d.tertiary] : [d.primary, d.secondary]
-  );
+  const allValues = data.flatMap((d) => {
+    const vals = [d.primary, d.secondary];
+    if (d.tertiary !== undefined) vals.push(d.tertiary);
+    if (d.bandLow !== undefined) vals.push(d.bandLow);
+    if (d.bandHigh !== undefined) vals.push(d.bandHigh);
+    return vals;
+  });
   const minVal = Math.min(0, ...allValues);
   const maxVal = Math.max(1, ...allValues) * 1.08;
   const span = Math.max(1, maxVal - minVal);
@@ -57,6 +63,23 @@ export const DualLineChart: React.FC<DualLineChartProps> = ({
   const primaryPath = buildPath((d) => d.primary);
   const secondaryPath = buildPath((d) => d.secondary);
   const tertiaryPath = tertiaryLabel ? buildPath((d) => d.tertiary ?? 0) : null;
+
+  const hasBand = data.every((d) => d.bandLow !== undefined && d.bandHigh !== undefined);
+  const bandPath = hasBand
+    ? [
+        ...data.map(
+          (d, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(d.bandHigh!).toFixed(1)}`
+        ),
+        ...[...data]
+          .reverse()
+          .map(
+            (d, revIdx) =>
+              `L ${getX(data.length - 1 - revIdx).toFixed(1)} ${getY(d.bandLow!).toFixed(1)}`
+          ),
+        'Z',
+      ].join(' ')
+    : null;
+  const bandLowPath = hasBand ? buildPath((d) => d.bandLow!) : null;
 
   const areaPath = `${primaryPath} L ${getX(data.length - 1).toFixed(1)} ${getY(0).toFixed(1)} L ${getX(0).toFixed(1)} ${getY(0).toFixed(1)} Z`;
 
@@ -127,8 +150,24 @@ export const DualLineChart: React.FC<DualLineChartProps> = ({
           );
         })}
 
-        {/* Area under primary */}
-        <path d={areaPath} fill="url(#asesurAreaGrad)" />
+        {/* Shaded Approximation Range Band (when provided) or Area under primary */}
+        {bandPath ? (
+          <>
+            <path d={bandPath} fill={primaryColor} fillOpacity="0.14" />
+            {bandLowPath && (
+              <path
+                d={bandLowPath}
+                fill="none"
+                stroke={primaryColor}
+                strokeOpacity="0.45"
+                strokeWidth="1.75"
+                strokeDasharray="4 4"
+              />
+            )}
+          </>
+        ) : (
+          <path d={areaPath} fill="url(#asesurAreaGrad)" />
+        )}
 
         {/* Tertiary dashed line */}
         {tertiaryPath && (
