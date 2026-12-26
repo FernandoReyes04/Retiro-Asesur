@@ -162,7 +162,7 @@ export const InfoPortal: React.FC<InfoPortalProps> = ({ onSelectTab }) => {
         </section>
 
         {/* 2. Indicadores Oficiales 2026 + Tabla Real de AFOREs CONSAR */}
-        <section id="herramientas" className="scroll-mt-24">
+        <section id="indicadores" className="scroll-mt-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Parámetros Oficiales 2026 */}
             <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-xs">

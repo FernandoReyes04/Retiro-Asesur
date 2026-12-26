@@ -6,17 +6,30 @@ import {
   User,
   Sparkles,
   CheckCircle2,
+  ArrowDown,
+  PlayCircle,
+  Menu,
+  X,
 } from 'lucide-react';
 import { InfoPortal } from './components/InfoPortal';
 import { Ley97Calculator } from './components/Ley97Calculator';
 import { PprCalculator } from './components/PprCalculator';
+import { AboutMeSection, VlogSection } from './components/VlogAndAbout';
 
 type SimulatorTab = 'ley97' | 'ppr';
 
+const NAV_ITEMS = [
+  { href: '#sobre-mi', label: 'Sobre mí' },
+  { href: '#simulador', label: 'Simulador' },
+  { href: '#guia', label: 'Guía del retiro' },
+  { href: '#indicadores', label: 'Indicadores' },
+];
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<SimulatorTab>('ley97');
+  const [activeTab, setActiveTab] = useState<SimulatorTab>('ppr');
   const [clientName, setClientName] = useState('Cliente Asesur');
   const [advisorName, setAdvisorName] = useState('Asesor Patrimonial Asesur');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pprPreset, setPprPreset] = useState<{
     monthly: number;
     currentAge: number;
@@ -28,6 +41,7 @@ export function App() {
 
   const jumpToSimulator = (tab: SimulatorTab) => {
     setActiveTab(tab);
+    setMobileMenuOpen(false);
     simulatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -91,7 +105,7 @@ export function App() {
         </div>
       </div>
 
-      {/* Sticky Minimalist Navigation */}
+      {/* Sticky Minimalist Vlog Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 no-print">
         <div className="max-w-7xl 2xl:max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
@@ -101,30 +115,33 @@ export function App() {
             </span>
             <div className="leading-tight truncate">
               <p className="text-sm font-extrabold tracking-tight text-[#0B192C] truncate">
-                ASESUR <span className="font-medium text-[#C9963B]">Retiro</span>
+                ASESUR <span className="font-medium text-[#C9963B]">Vlog & Retiro</span>
               </p>
               <p className="text-[10px] text-slate-500 font-medium hidden sm:block">
-                Portal Informativo y Simulador
+                Educación Financiera y Simulador
               </p>
             </div>
           </a>
 
-          {/* Center nav links (desktop >= 1024px so tablets never crowd) */}
-          <nav className="hidden lg:flex items-center gap-6 text-xs font-semibold text-slate-600 shrink-0">
-            <a href="#simulador" className="hover:text-[#0B192C] transition-colors">
-              Simulador Integral
-            </a>
-            <a href="#guia" className="hover:text-[#0B192C] transition-colors">
-              Guía del Retiro
-            </a>
-            <a href="#herramientas" className="hover:text-[#0B192C] transition-colors">
-              Indicadores 2026
-            </a>
+          {/* Center nav links: Sobre mí · Simulador · Guía del retiro · Indicadores */}
+          <nav
+            aria-label="Navegación principal"
+            className="hidden md:flex items-center gap-5 lg:gap-7 text-xs font-semibold text-slate-600 shrink-0"
+          >
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="hover:text-[#0B192C] transition-colors whitespace-nowrap"
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           {/* Right actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 bg-slate-100/90 border border-slate-200/80 rounded-xl px-3 py-1.5">
+            <div className="hidden lg:flex items-center gap-1.5 bg-slate-100/90 border border-slate-200/80 rounded-xl px-3 py-1.5">
               <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <input
                 type="text"
@@ -132,7 +149,7 @@ export function App() {
                 onChange={(e) => setClientName(e.target.value)}
                 placeholder="Nombre del cliente"
                 aria-label="Nombre del cliente"
-                className="bg-transparent text-xs font-semibold text-[#0B192C] w-28 md:w-36 focus:outline-none"
+                className="bg-transparent text-xs font-semibold text-[#0B192C] w-32 focus:outline-none"
               />
             </div>
 
@@ -142,82 +159,96 @@ export function App() {
               className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-[#0B192C] hover:bg-[#162b47] text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
             >
               <Printer className="w-3.5 h-3.5 text-[#E5B869]" />
-              <span className="hidden sm:inline">Imprimir / PDF</span>
+              <span className="hidden sm:inline">PDF</span>
               <span className="sm:hidden">PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Abrir menú de secciones"
+              className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
           </div>
         </div>
+
+        {/* Mobile dropdown menu with the 4 header sections */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1.5 shadow-sm">
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-2 px-3 rounded-xl text-xs font-bold text-[#0B192C] hover:bg-slate-50"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl 2xl:max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-10 lg:py-14 space-y-8 sm:space-y-14 lg:space-y-20">
-        {/* Centered Executive Hero */}
+      <main className="flex-1 max-w-7xl 2xl:max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-12 lg:py-14 space-y-12 sm:space-y-16 lg:space-y-20">
+        {/* Editorial Vlog Hero */}
         <section className="text-center max-w-3xl mx-auto no-print">
-          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-[#8F651D] text-[10px] sm:text-xs font-semibold mb-2.5 sm:mb-5">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-[#8F651D] text-[10px] sm:text-xs font-semibold mb-3 sm:mb-5">
             <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            IMSS Ley 97 · CONSAR · LISR 2026
+            Vlog de Retiro · Asesur · Datos Reales 2026
           </span>
 
-          <h1 className="font-display text-[clamp(1.75rem,5.5vw,3.75rem)] text-[#0B192C] tracking-tight leading-[1.08]">
+          <h1 className="font-display text-[clamp(1.85rem,5.5vw,3.85rem)] text-[#0B192C] tracking-tight leading-[1.08]">
             Tu retiro, explicado con{' '}
             <span className="italic text-[#C9963B]">claridad</span> y números reales.
           </h1>
 
-          <p className="mt-2 sm:mt-4 text-xs sm:text-sm lg:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Simulador interactivo de <strong>Asesur</strong>: proyecta tu retiro{' '}
-            <strong>sin seguir aportando</strong> o <strong>comenzando hoy</strong>, calcula tu
-            pensión <strong>AFORE Ley 97</strong>, detecta tu brecha y diseña tu{' '}
-            <strong>Plan Personal de Retiro (PPR)</strong>.
+          <p className="mt-3 sm:mt-4 text-xs sm:text-sm lg:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
+            Bienvenido a mi espacio educativo de planeación patrimonial. Aquí comparto cápsulas
+            prácticas sobre <strong>Ley 97 (AFORE)</strong> y <strong>PPR</strong>, junto con mi{' '}
+            <strong>simulador interactivo</strong> para que veas tus números reales hoy mismo.
           </p>
 
-          {/* 2 Quick Scenario Cards (tablet & desktop) */}
-          <div className="hidden md:grid mt-7 lg:mt-8 grid-cols-2 gap-4 max-w-2xl mx-auto text-left">
-            {(['ley97', 'ppr'] as SimulatorTab[]).map((key) => {
-              const item = tabMeta[key];
-              const isSelected = activeTab === key;
-              return (
-                <button
-                  key={key}
-                  onClick={() => jumpToSimulator(key)}
-                  className={`p-5 rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between ${
-                    isSelected
-                      ? 'bg-white border-[#0B192C] ring-2 ring-[#0B192C]/10 shadow-sm'
-                      : 'bg-white/70 border-slate-200/90 hover:bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div>
-                    <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 mb-2">
-                      {item.badge}
-                    </span>
-                    <div className="flex items-center gap-1.5 text-sm font-bold text-[#0B192C]">
-                      {item.icon}
-                      <span>{item.short}</span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1.5 leading-snug">
-                    {key === 'ley97' && 'Saldo AFORE real, brecha mensual y estrategia sugerida'}
-                    {key === 'ppr' && 'Solo capital inicial, aportando hoy o plazo fijo'}
-                  </p>
-                </button>
-              );
-            })}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="#simulador"
+              className="inline-flex items-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-[#0B192C] hover:bg-[#162b47] text-white text-xs sm:text-sm font-bold transition-colors shadow-xs"
+            >
+              Usar el simulador
+              <ArrowDown className="w-4 h-4 text-[#E5B869]" />
+            </a>
+            <a
+              href="#vlog"
+              className="inline-flex items-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 text-xs sm:text-sm font-bold transition-colors"
+            >
+              <PlayCircle className="w-4 h-4 text-[#C9963B]" />
+              Ver cápsulas del vlog
+            </a>
           </div>
         </section>
 
-        {/* Core Interactive Simulator */}
+        {/* 1. Vlog · Cápsulas de Retiro */}
+        <VlogSection onSelectTab={jumpToSimulator} />
+
+        {/* 2. Sobre mí */}
+        <AboutMeSection advisorName={advisorName} onSelectTab={jumpToSimulator} />
+
+        {/* 3. Simulador Integrado */}
         <section id="simulador" ref={simulatorRef} className="scroll-mt-20">
           {/* Simulator Header + Tabs */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 mb-4 sm:mb-6 no-print">
             <div>
               <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#C9963B]">
-                Simulador Integral
+                Herramienta Integrada · Simulador
               </p>
               <h2 className="font-display text-2xl sm:text-3xl text-[#0B192C] mt-0.5">
                 {tabMeta[activeTab].label}
               </h2>
             </div>
 
-            {/* Segmented Tab Control (tablet & desktop; mobile uses sticky bottom tab bar) */}
+            {/* Segmented Tab Control */}
             <div className="hidden md:inline-flex p-1 rounded-2xl bg-slate-200/70 border border-slate-200 gap-1">
               {(['ley97', 'ppr'] as SimulatorTab[]).map((tab) => {
                 const active = activeTab === tab;
@@ -254,7 +285,7 @@ export function App() {
           </div>
         </section>
 
-        {/* Semi-static Informational Guide + 2026 Official Params */}
+        {/* 4. Guía del retiro & 5. Indicadores 2026 */}
         <div className="no-print">
           <InfoPortal onSelectTab={jumpToSimulator} />
         </div>
@@ -266,7 +297,7 @@ export function App() {
           <div className="space-y-1 max-w-2xl">
             <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E]" />
-              ASESUR · Portal de Asesoría y Planeación para el Retiro
+              ASESUR · Vlog de Retiro y Simulador Patrimonial
             </p>
             <p className="leading-relaxed">
               Las proyecciones son estimaciones ilustrativas basadas en la Ley del Seguro Social
@@ -287,7 +318,7 @@ export function App() {
         </div>
       </footer>
 
-      {/* Mobile Sticky Bottom Tab Bar (2 wide, ultra-clean tabs) */}
+      {/* Mobile Sticky Bottom Tab Bar (2 wide, ultra-clean tabs for the integrated simulator) */}
       <nav
         aria-label="Selector de simulador móvil"
         className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(11,25,44,0.06)] safe-bottom no-print"
