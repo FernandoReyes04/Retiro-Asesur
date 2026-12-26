@@ -520,7 +520,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   Al terminar tus aportaciones | a tus {result.contribEndAge} años (
                   {result.effectiveContributionYears} años ahorrando)
                 </p>
-                <p className="text-[clamp(1.4rem,5vw,2.05rem)] font-extrabold tracking-tight tabular-nums text-[#0B192C] mt-1 leading-tight">
+                <p className="text-[clamp(1.1rem,4.4vw,1.95rem)] font-extrabold tracking-tight tabular-nums text-[#0B192C] mt-1 leading-tight whitespace-nowrap">
                   {formatMXN(result.atContribEndNominalLow)} –{' '}
                   {formatMXN(result.atContribEndNominalHigh)}
                 </p>
@@ -543,7 +543,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   ? ' | solo capital inicial invertido'
                   : ''}
               </p>
-              <p className="text-[clamp(1.55rem,5.5vw,2.4rem)] font-extrabold tracking-tight tabular-nums text-[#0B192C] mt-1 leading-tight">
+              <p className="text-[clamp(1.15rem,4.6vw,2.2rem)] font-extrabold tracking-tight tabular-nums text-[#0B192C] mt-1 leading-tight whitespace-nowrap">
                 {formatMXN(result.finalNominalLow)} – {formatMXN(result.finalNominalHigh)}
               </p>
               <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
@@ -615,7 +615,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   <p className="text-[11px] text-slate-300">
                     Renta mensual estimada en retiro (pesos de hoy)
                   </p>
-                  <p className="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">
+                  <p className="text-[clamp(0.95rem,3.6vw,1.1rem)] font-extrabold text-white tabular-nums mt-0.5 whitespace-nowrap">
                     {formatMXN(result.monthlyAnnuityTodayLow)} –{' '}
                     {formatMXN(result.monthlyAnnuityTodayHigh)}
                     <span className="text-xs font-normal text-[#E5B869]">/mes</span>
@@ -662,7 +662,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   <p className="font-bold text-[#0B192C]">
                     Dejar tu capital invertido sin aportar más
                   </p>
-                  <p className="text-sm sm:text-base font-extrabold text-[#0B192C] tabular-nums pt-1">
+                  <p className="text-[clamp(0.85rem,3.2vw,0.95rem)] font-extrabold text-[#0B192C] tabular-nums pt-1 whitespace-nowrap">
                     {formatMXN(result.finalNominalLow)} – {formatMXN(result.finalNominalHigh)}
                   </p>
                   <p className="text-[11px] text-slate-500 tabular-nums">
@@ -677,7 +677,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   <p className="font-bold text-[#0F766E]">
                     Seguir ahorrando en el mismo plan hasta los {input.retirementAge}
                   </p>
-                  <p className="text-sm sm:text-base font-extrabold text-[#0F766E] tabular-nums pt-1">
+                  <p className="text-[clamp(0.85rem,3.2vw,0.95rem)] font-extrabold text-[#0F766E] tabular-nums pt-1 whitespace-nowrap">
                     {formatMXN(result.continueAllNominalLow)} –{' '}
                     {formatMXN(result.continueAllNominalHigh)}
                   </p>
