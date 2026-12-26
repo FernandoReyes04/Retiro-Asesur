@@ -48,9 +48,9 @@ export const NumericInput: React.FC<NumericInputProps> = ({
     }
 
     const parsed = allowDecimal ? parseFloat(raw) : parseInt(raw, 10);
-    if (!Number.isNaN(parsed)) {
-      // Only enforce upper bound if wildly exceeded; never snap upward to `min` while typing!
-      const next = max !== undefined && parsed > max ? max : parsed;
+    if (Number.isFinite(parsed)) {
+      const hardMax = max !== undefined ? max : 100_000_000;
+      const next = parsed > hardMax ? hardMax : parsed;
       onChange(next);
     }
   };
@@ -58,15 +58,16 @@ export const NumericInput: React.FC<NumericInputProps> = ({
   const handleBlur = () => {
     setFocused(false);
     const parsed = allowDecimal ? parseFloat(draft) : parseInt(draft, 10);
-    if (Number.isNaN(parsed)) {
+    if (!Number.isFinite(parsed)) {
       const fallback = min !== undefined ? min : 0;
       onChange(fallback);
       setDraft(String(fallback));
       return;
     }
+    const hardMax = max !== undefined ? max : 100_000_000;
     let clamped = parsed;
     if (min !== undefined && clamped < min) clamped = min;
-    if (max !== undefined && clamped > max) clamped = max;
+    if (clamped > hardMax) clamped = hardMax;
     onChange(clamped);
     setDraft(String(clamped));
   };
@@ -75,6 +76,8 @@ export const NumericInput: React.FC<NumericInputProps> = ({
     <input
       type="text"
       inputMode={allowDecimal ? 'decimal' : 'numeric'}
+      maxLength={12}
+      autoComplete="off"
       value={draft}
       onFocus={(e) => {
         setFocused(true);

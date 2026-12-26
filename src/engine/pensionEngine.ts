@@ -406,9 +406,19 @@ function annuityPresentValueFactor(realAnnualRatePct: number, years: number): nu
   return (1 - Math.pow(1 + r, -months)) / r;
 }
 
+function safeClamp(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
 export function calculateLey97(input: Ley97Input): Ley97Result {
   const afore = AFORE_LIST.find((a) => a.id === input.aforeId) ?? AFORE_LIST[0];
-  const yearsToRetirement = Math.max(1, input.retirementAge - input.currentAge);
+  const yearsToRetirement = safeClamp(
+    Math.round(input.retirementAge - input.currentAge),
+    1,
+    65,
+    30
+  );
   const retirementYear = PARAMS_2026.year + yearsToRetirement;
   const minWeeksRequired = getLey97MinWeeks(retirementYear);
 
@@ -741,7 +751,12 @@ function getFidelityBonusRatePct(contribYears: number, monthlyEquiv: number): nu
 }
 
 export function calculatePpr(input: PprInput): PprResult {
-  const horizonYears = Math.max(1, input.retirementAge - input.currentAge);
+  const horizonYears = safeClamp(
+    Math.round(input.retirementAge - input.currentAge),
+    1,
+    75,
+    25
+  );
   const periodsPerYear = getPeriodsPerYear(input.frequency);
 
   // En modo "aportando", si el horizonte supera 25 años (plazo máximo comprometido estándar),
