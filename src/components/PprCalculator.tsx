@@ -9,6 +9,8 @@ import {
   BarChart3,
   MessageCircle,
   GitBranch,
+  Award,
+  HelpCircle,
 } from 'lucide-react';
 import {
   PprFiscalRegime,
@@ -18,6 +20,7 @@ import {
   calculatePpr,
   formatMXN,
 } from '../engine/pensionEngine';
+import { PARAMS_2026 } from '../engine/mexicoParams';
 import { DualLineChart } from './SvgCharts';
 import { NumericInput } from './NumericInput';
 
@@ -31,6 +34,52 @@ interface PprCalculatorProps {
   } | null;
 }
 
+const OBJECTIVE_OPTIONS: Array<{
+  id: PprFiscalRegime;
+  title: string;
+  sub: string;
+  helper: string;
+  defaultAge: number;
+}> = [
+  {
+    id: 'art151',
+    title: 'Deducir impuestos',
+    sub: 'Art. 151 | Retiro 65',
+    helper:
+      'Ideal para pagar menos impuestos cada año mientras construyes tu retiro a los 65 años.',
+    defaultAge: 65,
+  },
+  {
+    id: 'art93',
+    title: 'Retiro flexible',
+    sub: 'Art. 93 | Libre desde los 60',
+    helper:
+      'Ideal si buscas libertad desde los 60 años (con 5 años de permanencia) y exención de ISR sin depender de deducciones hoy.',
+    defaultAge: 60,
+  },
+  {
+    id: 'art185',
+    title: 'Deducción extra',
+    sub: 'Art. 185 | Retiro 65',
+    helper:
+      'Ideal si ya topaste tu deducción de Art. 151 y quieres deducir hasta $152,000 adicionales al año.',
+    defaultAge: 65,
+  },
+];
+
+const HISTORICAL_RETURNS = [
+  { year: '2016', pct: 25.4 },
+  { year: '2017', pct: 16.2 },
+  { year: '2018', pct: -6.9 },
+  { year: '2019', pct: 22.8 },
+  { year: '2020', pct: 18.9 },
+  { year: '2021', pct: 24.1 },
+  { year: '2022', pct: -20.8 },
+  { year: '2023', pct: 11.4 },
+  { year: '2024', pct: 41.6 },
+  { year: '2025', pct: 13.8 },
+];
+
 export const PprCalculator: React.FC<PprCalculatorProps> = ({
   clientName,
   externalPreset,
@@ -38,15 +87,15 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
   const [input, setInput] = useState<PprInput>({
     clientName,
     gender: 'hombre',
-    currentAge: 35,
+    currentAge: 24,
     retirementAge: 65,
     strategyMode: 'aportando',
     initialCapital: 0,
-    periodicContribution: 3500,
+    periodicContribution: 5000,
     frequency: 'mensual',
     contributionYears: 15,
-    growWithInflation: true,
-    annualNominalReturn: 9.5,
+    growWithInflation: false,
+    annualNominalReturn: 11.0, // Rango por defecto: 10% – 12% anual
     inflationRate: 4.0,
     fiscalRegime: 'art151',
     annualGrossIncome: 600000,
@@ -54,22 +103,10 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
   });
 
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [showTable, setShowTable] = useState(false);
+  const [showFeesDrawer, setShowFeesDrawer] = useState(false);
   const [showVolatility, setShowVolatility] = useState(false);
-
-  // Referencia histórica ilustrativa (rendimiento anual MXN portafolio global dinámico 2016-2025)
-  const historicalReturns = [
-    { year: '2016', pct: 25.4 },
-    { year: '2017', pct: 16.2 },
-    { year: '2018', pct: -6.9 },
-    { year: '2019', pct: 22.8 },
-    { year: '2020', pct: 18.9 },
-    { year: '2021', pct: 24.1 },
-    { year: '2022', pct: -20.8 },
-    { year: '2023', pct: 11.4 },
-    { year: '2024', pct: 41.6 },
-    { year: '2025', pct: 13.8 },
-  ];
+  const [showMethodology, setShowMethodology] = useState(false);
+  const [showTable, setShowTable] = useState(false);
 
   useEffect(() => {
     if (externalPreset) {
@@ -99,6 +136,16 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
     });
   };
 
+  const handleObjectiveSelect = (regime: PprFiscalRegime) => {
+    const opt = OBJECTIVE_OPTIONS.find((o) => o.id === regime);
+    setInput((prev) => ({
+      ...prev,
+      fiscalRegime: regime,
+      retirementAge:
+        opt && prev.currentAge < opt.defaultAge ? opt.defaultAge : prev.retirementAge,
+    }));
+  };
+
   const chartData = useMemo(
     () =>
       result.yearlyRows.map((r) => ({
@@ -112,32 +159,41 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
     [result.yearlyRows]
   );
 
+  const hasBridgeTramo =
+    input.strategyMode !== 'solo_capital' &&
+    result.effectiveContributionYears > 0 &&
+    result.contribEndAge < input.retirementAge;
+  const bridgeYears = Math.max(0, input.retirementAge - result.contribEndAge);
+
+  const activeObjective =
+    OBJECTIVE_OPTIONS.find((o) => o.id === input.fiscalRegime) ?? OBJECTIVE_OPTIONS[0];
+
   const whatsappShareUrl = useMemo(() => {
     const modeLabel =
       input.strategyMode === 'solo_capital'
         ? `Solo capital inicial (${formatMXN(input.initialCapital)}) sin volver a aportar`
-        : input.strategyMode === 'aportar_y_dejar_crecer'
-        ? `${formatMXN(input.periodicContribution)} (${input.frequency}) durante ${result.effectiveContributionYears} años y dejar crecer hasta los ${input.retirementAge}`
+        : hasBridgeTramo
+        ? `${formatMXN(input.periodicContribution)} (${input.frequency}) durante ${result.effectiveContributionYears} años (hasta los ${result.contribEndAge}) y dejar invertido hasta los ${input.retirementAge}`
         : `${formatMXN(input.periodicContribution)} (${input.frequency}) hasta los ${input.retirementAge} años`;
 
     const msg = [
       `Hola, te comparto mi simulación de retiro en Asesur (${clientName}):`,
+      `• Objetivo: ${activeObjective.title} (${activeObjective.sub})`,
       `• Edad actual: ${input.currentAge} años → Retiro: ${input.retirementAge} años`,
       `• Estrategia: ${modeLabel}`,
-      `• Modalidad fiscal: ${input.fiscalRegime.toUpperCase()}`,
       `• Capital proyectado aprox. (${result.returnLowPct}%–${result.returnHighPct}%): ${formatMXN(result.finalNominalLow)} – ${formatMXN(result.finalNominalHigh)}`,
       `• Equivaldría hoy a: ${formatMXN(result.finalRealLow)} – ${formatMXN(result.finalRealHigh)}`,
       `• Renta mensual estimada hoy: ${formatMXN(result.monthlyAnnuityTodayLow)} – ${formatMXN(result.monthlyAnnuityTodayHigh)}/mes`,
     ].join('\n');
 
     return `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  }, [input, result, clientName]);
+  }, [input, result, clientName, hasBridgeTramo, activeObjective]);
 
   const strategyModes: Array<{ id: PprStrategyMode; title: string; subtitle: string }> = [
     {
       id: 'aportando',
       title: 'Empezando a aportar',
-      subtitle: 'Aportaciones constantes hasta el retiro',
+      subtitle: 'Plazo hasta 25 años + maduración',
     },
     {
       id: 'solo_capital',
@@ -155,7 +211,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Selector de modalidad de aportación (100% visible desde 320px sin recorte) */}
+      {/* Selector de modalidad de aportación (100% visible desde 320px) */}
       <div className="grid grid-cols-3 gap-1.5 sm:gap-3 no-print">
         {strategyModes.map((m) => {
           const active = input.strategyMode === m.id;
@@ -180,15 +236,49 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left: Inputs */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4 sm:space-y-5">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-5">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-base font-bold text-[#0B192C]">Plan Privado · PPR e Inversión</h3>
-              <p className="text-xs text-slate-500">Simulación flexible con beneficios fiscales LISR</p>
+              <p className="text-xs text-slate-500">Simulación flexible con bono y cargos reales</p>
             </div>
             <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-[#8F651D]">
               {result.horizonYears} años
             </span>
+          </div>
+
+          {/* ¿Qué objetivo buscas con tu plan? (estilo tarjetas con explicación contextual) */}
+          <div>
+            <label className="block text-xs font-bold text-[#0B192C] mb-2">
+              ¿Qué objetivo buscas con tu plan?
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {OBJECTIVE_OPTIONS.map((obj) => {
+                const active = input.fiscalRegime === obj.id;
+                return (
+                  <button
+                    key={obj.id}
+                    type="button"
+                    onClick={() => handleObjectiveSelect(obj.id)}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors flex flex-col justify-between ${
+                      active
+                        ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <p className="text-[11px] sm:text-xs font-bold leading-snug">{obj.title}</p>
+                    <p
+                      className={`text-[10px] mt-1 leading-tight ${
+                        active ? 'text-slate-300' : 'text-slate-500'
+                      }`}
+                    >
+                      {obj.sub}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-[#0F766E] mt-2 leading-relaxed">{activeObjective.helper}</p>
           </div>
 
           {/* Edades */}
@@ -260,13 +350,13 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             )}
           </div>
 
-          {/* Aportación periódica si aplica */}
+          {/* Aportación periódica */}
           {input.strategyMode !== 'solo_capital' && (
             <div className="space-y-3">
               <div>
                 <div className="flex justify-between text-xs mb-1.5">
                   <label className="font-semibold text-slate-600">
-                    Aportación ({input.frequency})
+                    Ahorro ({input.frequency})
                   </label>
                   <select
                     value={input.frequency}
@@ -326,8 +416,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   <div className="flex justify-between text-xs mb-1">
                     <span className="font-semibold text-amber-950">¿Cuántos años vas a aportar?</span>
                     <span className="font-bold text-[#0B192C] tabular-nums">
-                      {result.effectiveContributionYears} años (deja crecer{' '}
-                      {result.horizonYears - result.effectiveContributionYears} años)
+                      {result.effectiveContributionYears} años (deja crecer {bridgeYears} años)
                     </span>
                   </div>
                   <input
@@ -349,45 +438,10 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   onChange={(e) => update('growWithInflation', e.target.checked)}
                   className="accent-[#0B192C]"
                 />
-                Ajustar aportación cada año con inflación ({input.inflationRate}%)
+                Ajustar ahorro cada año con inflación ({input.inflationRate}%)
               </label>
             </div>
           )}
-
-          {/* Modalidad Fiscal */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-2">
-              Modalidad fiscal (LISR)
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: 'art151', label: 'Art. 151', sub: 'Deducible' },
-                  { id: 'art93', label: 'Art. 93', sub: 'Exento 60+' },
-                  { id: 'art185', label: 'Art. 185', sub: 'Estímulo' },
-                ] as Array<{ id: PprFiscalRegime; label: string; sub: string }>
-              ).map((f) => {
-                const active = input.fiscalRegime === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => update('fiscalRegime', f.id)}
-                    className={`p-2.5 rounded-xl border text-center cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#0B192C] text-white border-[#0B192C]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <p className="text-xs font-bold">{f.label}</p>
-                    <p className={`text-[10px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>
-                      {f.sub}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* Opciones avanzadas */}
           <div className="pt-2 border-t border-slate-100 no-print">
@@ -398,7 +452,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             >
               <span className="inline-flex items-center gap-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                Más opciones (rendimiento, tasa ISR, sexo)
+                Más opciones (rendimiento, inflación, tasa ISR)
               </span>
               {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
@@ -406,11 +460,11 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             {showAdvanced && (
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Rend. nominal anual (%)</label>
+                  <label className="block text-[11px] text-slate-500 mb-1">Rend. anual medio (%)</label>
                   <NumericInput
                     allowDecimal
-                    min={0}
-                    max={25}
+                    min={2}
+                    max={20}
                     value={input.annualNominalReturn}
                     onChange={(val) => update('annualNominalReturn', val)}
                     className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:border-[#C9963B]"
@@ -457,68 +511,114 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
 
         {/* Right: Results */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Hero Card con Rango de Aproximación Realista */}
-          <div className="bg-[#0B192C] text-white rounded-2xl p-5 sm:p-7 shadow-sm print-break-avoid">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <p className="text-xs uppercase tracking-widest text-[#E5B869] font-semibold">
-                Patrimonio estimado a los {input.retirementAge} años ({result.returnLowPct}% –{' '}
-                {result.returnHighPct}% anual)
+          {/* Tarjeta Principal con Narrativa Completa (estilo claro, humano y transparente) */}
+          <div className="bg-[#F0F9FA] border border-teal-200/80 text-[#0B192C] rounded-2xl p-5 sm:p-7 shadow-xs print-break-avoid space-y-5">
+            {/* Bloque 1: Al terminar tus aportaciones (si termina antes de la edad de retiro) */}
+            {hasBridgeTramo && (
+              <div className="pb-5 border-b border-dashed border-teal-200">
+                <p className="text-xs font-bold text-slate-600">
+                  Al terminar tus aportaciones | a tus {result.contribEndAge} años (
+                  {result.effectiveContributionYears} años ahorrando)
+                </p>
+                <p className="text-[clamp(1.4rem,5vw,2.05rem)] font-extrabold tracking-tight tabular-nums text-[#0B192C] mt-1 leading-tight">
+                  {formatMXN(result.atContribEndNominalLow)} –{' '}
+                  {formatMXN(result.atContribEndNominalHigh)}
+                </p>
+                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed tabular-nums">
+                  Equivaldría hoy a entre{' '}
+                  <strong>{formatMXN(result.atContribEndRealLow)}</strong> y{' '}
+                  <strong>{formatMXN(result.atContribEndRealHigh)}</strong> (ya con Bono y cargos
+                  descontados).
+                </p>
+              </div>
+            )}
+
+            {/* Bloque 2: Tu retiro PPR a edad meta */}
+            <div>
+              <p className="text-xs font-bold text-[#0F766E]">
+                Tu retiro PPR a tus {input.retirementAge} años
+                {hasBridgeTramo
+                  ? ' | dejando tu capital invertido'
+                  : input.strategyMode === 'solo_capital'
+                  ? ' | solo capital inicial invertido'
+                  : ''}
               </p>
-              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 text-emerald-300 tabular-nums">
-                Crece {result.growthMultipleLow.toFixed(1)}× – {result.growthMultipleHigh.toFixed(1)}×
-              </span>
+              <p className="text-[clamp(1.55rem,5.5vw,2.4rem)] font-extrabold tracking-tight tabular-nums text-[#0B192C] mt-1 leading-tight">
+                {formatMXN(result.finalNominalLow)} – {formatMXN(result.finalNominalHigh)}
+              </p>
+              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                {hasBridgeTramo
+                  ? `Sin aportar más después de tus ${result.contribEndAge} años ($0/mes por ${bridgeYears} años) | `
+                  : ''}
+                Rendimiento histórico de referencia de {result.returnLowPct}% a{' '}
+                {result.returnHighPct}% anual
+              </p>
+              <p className="text-xs sm:text-sm text-slate-700 mt-3 leading-relaxed tabular-nums">
+                Por la inflación ({input.inflationRate}% anual), ese capital a tus{' '}
+                <strong>{input.retirementAge} años</strong> equivaldría hoy a tener entre{' '}
+                <strong>{formatMXN(result.finalRealLow)}</strong> y{' '}
+                <strong>{formatMXN(result.finalRealHigh)}</strong> (tus aportaciones equivaldrían a{' '}
+                <strong>{formatMXN(result.totalContributedTodayPesos)}</strong> de hoy).
+              </p>
             </div>
 
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs text-slate-300">Rango aproximado al retiro (valor futuro)</p>
-                <p className="text-[clamp(1.45rem,5.2vw,2.25rem)] font-extrabold tracking-tight tabular-nums mt-1 leading-tight">
-                  {formatMXN(result.finalNominalLow)}{' '}
-                  <span className="text-[#E5B869] font-normal">–</span>{' '}
-                  {formatMXN(result.finalNominalHigh)}
-                </p>
-                <p className="text-xs text-slate-300 mt-2 tabular-nums">
-                  Equivaldría hoy a (poder de compra):{' '}
-                  <strong className="text-[#E5B869]">
-                    {formatMXN(result.finalRealLow)} – {formatMXN(result.finalRealHigh)}
-                  </strong>
-                </p>
+            {/* Bloque 3: Total aportado + Barra De tu bolsillo vs Crecimiento + Punto de partida */}
+            <div className="pt-4 border-t border-teal-200/70 space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-xs sm:text-sm text-slate-600">
+                  {input.strategyMode === 'solo_capital'
+                    ? 'Capital inicial invertido (sin volver a aportar)'
+                    : `Aportarías en total durante ${result.effectiveContributionYears} años (hasta tus ${result.contribEndAge} años)`}
+                </span>
+                <span className="text-xl sm:text-2xl font-extrabold text-[#0B192C] tabular-nums">
+                  {formatMXN(result.totalContributedNominal)}
+                </span>
               </div>
 
-              {/* Barra visual: De tu bolsillo % vs Lo que crece tu dinero % */}
-              <div className="rounded-xl bg-white/8 border border-white/10 p-3.5 space-y-2">
-                <div className="flex justify-between text-[11px] font-semibold tabular-nums">
-                  <span className="text-amber-300">
-                    De tu bolsillo: {result.pocketSharePct.toFixed(0)}% ({formatMXN(result.totalContributedNominal)})
-                  </span>
-                  <span className="text-emerald-300">
-                    Lo que crece tu dinero: {result.growthSharePct.toFixed(0)}%
-                  </span>
-                </div>
-                <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden flex">
-                  <div
-                    className="h-full bg-[#C9963B] transition-all duration-300"
-                    style={{ width: `${result.pocketSharePct}%` }}
-                  />
-                  <div
-                    className="h-full bg-emerald-400 transition-all duration-300"
-                    style={{ width: `${result.growthSharePct}%` }}
-                  />
-                </div>
-                <p className="text-[10px] text-slate-400 tabular-nums">
-                  Tus aportaciones equivaldrían hoy a {formatMXN(result.totalContributedTodayPesos)} en poder de compra actual.
-                </p>
+              <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden flex">
+                <div
+                  className="h-full bg-slate-500 transition-all duration-300"
+                  style={{ width: `${result.pocketSharePct}%` }}
+                />
+                <div
+                  className="h-full bg-[#0F766E] transition-all duration-300"
+                  style={{ width: `${result.growthSharePct}%` }}
+                />
               </div>
 
-              {/* Renta mensual ilustrativa + WhatsApp */}
+              <div className="flex flex-wrap justify-between gap-2 text-xs font-semibold tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-slate-600">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
+                  De tu bolsillo: <strong>{result.pocketSharePct.toFixed(0)}%</strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#0F766E]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#0F766E]" />
+                  Lo que crece tu dinero: <strong>{result.growthSharePct.toFixed(0)}%</strong>
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Este rango ya incluye tu bono estimado y tiene descontados los cargos del plan.
+              </p>
+
+              <p className="text-xs text-slate-600 leading-relaxed bg-white/70 rounded-xl p-3 border border-teal-100">
+                <strong className="text-[#0B192C]">Este es solo tu punto de partida:</strong> el
+                cálculo considera únicamente tu ahorro programado (y el ajuste por inflación, si lo
+                activaste). No incluye aportaciones adicionales, aumentos voluntarios futuros ni la
+                reinversión de tu posible saldo a favor del SAT — con una buena estrategia, este
+                resultado puede crecer todavía más.
+              </p>
+
+              {/* Renta mensual + WhatsApp */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center pt-1">
-                <div className="sm:col-span-7 rounded-xl bg-white/10 p-3.5">
+                <div className="sm:col-span-7 rounded-xl bg-[#0B192C] text-white p-3.5">
                   <p className="text-[11px] text-slate-300">
                     Renta mensual estimada en retiro (pesos de hoy)
                   </p>
-                  <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-0.5">
-                    {formatMXN(result.monthlyAnnuityTodayLow)} – {formatMXN(result.monthlyAnnuityTodayHigh)}
-                    <span className="text-xs font-normal text-slate-300">/mes</span>
+                  <p className="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">
+                    {formatMXN(result.monthlyAnnuityTodayLow)} –{' '}
+                    {formatMXN(result.monthlyAnnuityTodayHigh)}
+                    <span className="text-xs font-normal text-[#E5B869]">/mes</span>
                   </p>
                 </div>
                 <div className="sm:col-span-5 no-print">
@@ -536,48 +636,61 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             </div>
           </div>
 
-          {/* Camino A vs Camino B (cuando aporta N años y deja crecer) */}
-          {input.strategyMode === 'aportar_y_dejar_crecer' &&
-            result.effectiveContributionYears < result.horizonYears && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs print-break-avoid space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#0B192C]">
-                  <GitBranch className="w-4 h-4 text-[#C9963B]" />
-                  Camino A vs. Camino B · El poder de dejar tu dinero invertido
+          {/* TU TRAMO DE LOS X A LOS Y AÑOS | CLÁUSULA 3.1 */}
+          {hasBridgeTramo && (
+            <div className="bg-white rounded-2xl border-2 border-[#0F766E]/25 p-5 sm:p-6 shadow-xs print-break-avoid space-y-4">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#0F766E] flex items-center gap-1.5">
+                  <GitBranch className="w-3.5 h-3.5" />
+                  TU TRAMO DE LOS {result.contribEndAge} A LOS {input.retirementAge} AÑOS | CLÁUSULA 3.1
+                </p>
+                <h4 className="text-sm sm:text-base font-bold text-[#0B192C] mt-1">
+                  ¿Qué pasa cuando terminas tus {result.effectiveContributionYears} años de ahorro?
+                </h4>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Al concluir tu plazo comprometido a los <strong>{result.contribEndAge} años</strong>,
+                  tu saldo pasa a ser disponible sin cargo trimestral de saldo inicial y puedes elegir
+                  entre dos caminos durante los siguientes <strong>{bridgeYears} años</strong>:
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 space-y-1.5">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                    Camino A · $0/mes
+                  </span>
+                  <p className="font-bold text-[#0B192C]">
+                    Dejar tu capital invertido sin aportar más
+                  </p>
+                  <p className="text-sm sm:text-base font-extrabold text-[#0B192C] tabular-nums pt-1">
+                    {formatMXN(result.finalNominalLow)} – {formatMXN(result.finalNominalHigh)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">
+                    Pesos de hoy: {formatMXN(result.finalRealLow)} – {formatMXN(result.finalRealHigh)}
+                  </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 p-3.5">
-                    <p className="font-bold text-[#8F651D]">
-                      Camino A · Aportar {result.effectiveContributionYears} años y dejar crecer ($0/mes)
-                    </p>
-                    <p className="text-[11px] text-slate-600 mt-1 tabular-nums">
-                      Al terminar de aportar ({input.currentAge + result.effectiveContributionYears} años):{' '}
-                      <strong>
-                        {formatMXN(result.atContribEndNominalLow)} – {formatMXN(result.atContribEndNominalHigh)}
-                      </strong>
-                    </p>
-                    <p className="text-xs font-extrabold text-[#0B192C] mt-1 tabular-nums">
-                      A los {input.retirementAge} años: {formatMXN(result.finalNominalLow)} –{' '}
-                      {formatMXN(result.finalNominalHigh)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-teal-50/60 border border-teal-200/70 p-3.5">
-                    <p className="font-bold text-[#0F766E]">
-                      Camino B · Continuar aportando hasta los {input.retirementAge} años
-                    </p>
-                    <p className="text-[11px] text-slate-600 mt-1">
-                      Si decides seguir aportando los {result.horizonYears - result.effectiveContributionYears}{' '}
-                      años adicionales:
-                    </p>
-                    <p className="text-xs font-extrabold text-[#0F766E] mt-1 tabular-nums">
-                      A los {input.retirementAge} años: {formatMXN(result.continueAllNominalLow)} –{' '}
-                      {formatMXN(result.continueAllNominalHigh)}
-                    </p>
-                  </div>
+
+                <div className="rounded-xl bg-teal-50/70 border border-teal-200/80 p-4 space-y-1.5">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#0F766E] text-white">
+                    Camino B · Continuar aportando
+                  </span>
+                  <p className="font-bold text-[#0F766E]">
+                    Seguir ahorrando en el mismo plan hasta los {input.retirementAge}
+                  </p>
+                  <p className="text-sm sm:text-base font-extrabold text-[#0F766E] tabular-nums pt-1">
+                    {formatMXN(result.continueAllNominalLow)} –{' '}
+                    {formatMXN(result.continueAllNominalHigh)}
+                  </p>
+                  <p className="text-[11px] text-teal-900/80 tabular-nums">
+                    Pesos de hoy: {formatMXN(result.continueAllRealLow)} –{' '}
+                    {formatMXN(result.continueAllRealHigh)}
+                  </p>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-          {/* Beneficio Fiscal + Costo de Esperar 1, 2, 3 y 5 años */}
+          {/* Beneficio Fiscal + Lo que ganas por empezar hoy y lo que cuesta esperar */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 print-break-avoid">
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
               <div className="flex items-center gap-2 text-xs font-bold text-[#0F766E] mb-2">
@@ -610,10 +723,13 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             <div className="bg-amber-50/60 rounded-2xl border border-amber-200/80 p-5">
               <div className="flex items-center gap-2 text-xs font-bold text-[#8F651D] mb-2">
                 <Clock className="w-4 h-4" />
-                Lo que cuesta esperar (en pesos de hoy)
+                Lo que ganas por empezar hoy y lo que cuesta esperar
               </div>
               {result.delayComparison.length > 0 ? (
                 <div className="space-y-2 text-xs">
+                  <p className="text-[11px] text-amber-950/80 leading-snug">
+                    Empezar hoy en lugar de esperar te protege de perder (en poder de compra de hoy):
+                  </p>
                   {result.delayComparison.map((row) => (
                     <div
                       key={row.delayYears}
@@ -629,9 +745,9 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   ))}
                   {result.costOfDelay5YearsExtraMonthly > 0 && (
                     <p className="text-[11px] text-amber-900 pt-1 tabular-nums">
-                      Esperar 5 años exigiría aportar{' '}
+                      Posponer 5 años exigiría aportar{' '}
                       <strong>+{formatMXN(result.costOfDelay5YearsExtraMonthly)}/mes</strong> extra
-                      para la misma meta.
+                      para alcanzar la misma meta.
                     </p>
                   )}
                 </div>
@@ -646,10 +762,10 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
           {/* Gráfica con Banda de Aproximación */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs print-break-avoid">
             <h4 className="text-sm font-bold text-[#0B192C] mb-1">
-              Banda de crecimiento estimado ({result.returnLowPct}% – {result.returnHighPct}% anual)
+              Tu ahorro a través del tiempo ({result.returnLowPct}% – {result.returnHighPct}% anual)
             </h4>
             <p className="text-xs text-slate-500 mb-4">
-              Zona sombreada de aproximación vs. dinero de tu bolsillo y poder adquisitivo hoy
+              Banda sombreada de aproximación vs. dinero de tu bolsillo y poder adquisitivo hoy
             </p>
             <DualLineChart
               data={chartData}
@@ -662,7 +778,120 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             />
           </div>
 
-          {/* Del supuesto a la realidad: Volatilidad histórica 10 años */}
+          {/* Acordeón 1: Tu bono de fidelidad y los cargos del plan */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
+            <button
+              type="button"
+              onClick={() => setShowFeesDrawer(!showFeesDrawer)}
+              className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer"
+            >
+              <div>
+                <span className="inline-flex items-center gap-2 text-sm font-bold text-[#0B192C]">
+                  <Award className="w-4 h-4 text-[#C9963B]" />
+                  Tu bono de fidelidad y los cargos del plan
+                </span>
+                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                  {result.fees.bonusRatePct > 0
+                    ? `Bono estimado del ${result.fees.bonusRatePct}% (${formatMXN(result.fees.initialBonusGrant)} Año 1) · `
+                    : ''}
+                  Rendimiento neto efectivo aprox. {result.fees.netEffectiveReturnLowPct}% –{' '}
+                  {result.fees.netEffectiveReturnHighPct}%
+                </p>
+              </div>
+              {showFeesDrawer ? (
+                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+              )}
+            </button>
+
+            {showFeesDrawer && (
+              <div className="px-5 pb-5 pt-3 border-t border-slate-100 space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/70 p-3">
+                    <p className="text-[11px] text-emerald-900">Bono de fidelidad estimado</p>
+                    <p className="text-base font-extrabold text-emerald-800 tabular-nums mt-0.5">
+                      {result.fees.bonusRatePct > 0
+                        ? `${formatMXN(result.fees.initialBonusGrant)} (${result.fees.bonusRatePct}%)`
+                        : 'No aplica'}
+                    </p>
+                    <p className="text-[10px] text-emerald-700 mt-0.5 tabular-nums">
+                      Valor capitalizado aprox.: {formatMXN(result.fees.bonusValueAtEnd)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
+                    <p className="text-[11px] text-slate-600">Impacto anual promedio en cargos</p>
+                    <p className="text-base font-extrabold text-[#0B192C] tabular-nums mt-0.5">
+                      ~{result.fees.effectiveAnnualFeeDragPct}% anual
+                    </p>
+                    <p className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                      Equiv. hoy: ~{formatMXN(result.fees.avgMonthlyFeeTodayPesos)}/mes prom.
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
+                    <p className="text-[11px] text-slate-600">IVA sobre cargos del plan</p>
+                    <p className="text-base font-extrabold text-[#0B192C] tabular-nums mt-0.5">
+                      {input.fiscalRegime === 'art151' ? '16% (Fideicomiso)' : '0% (Seguro)'}
+                    </p>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      El fondo del bono siempre es exento de IVA
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-100 divide-y divide-slate-100 tabular-nums">
+                  <div className="flex justify-between py-2 px-3">
+                    <span className="text-slate-600">1. Cargo de gestión (0.10% mensual sobre fondo)</span>
+                    <span className="font-semibold text-[#0B192C]">
+                      {formatMXN(result.fees.totalManagementFees)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-2 px-3">
+                    <span className="text-slate-600">
+                      2. Cargo administrativo saldo inicial (0.90% trimestral en plazo)
+                    </span>
+                    <span className="font-semibold text-[#0B192C]">
+                      {formatMXN(result.fees.totalQuarterlyAdminFees)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-2 px-3">
+                    <span className="text-slate-600">
+                      3. Cargo fijo de póliza (15 UDIS/mes desde mes 19, UDI ${PARAMS_2026.udi2026})
+                    </span>
+                    <span className="font-semibold text-[#0B192C]">
+                      {formatMXN(result.fees.totalUdiFixedFees)}
+                    </span>
+                  </div>
+                  {result.fees.lifeInsuranceFee > 0 && (
+                    <div className="flex justify-between py-2 px-3">
+                      <span className="text-slate-600">4. Prima única de seguro de vida (mes 1)</span>
+                      <span className="font-semibold text-[#0B192C]">
+                        {formatMXN(result.fees.lifeInsuranceFee)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between py-2 px-3">
+                    <span className="text-slate-600">
+                      5. IVA acumulado sobre cargos ({input.fiscalRegime === 'art151' ? '16%' : '0%'})
+                    </span>
+                    <span className="font-semibold text-[#0B192C]">
+                      {formatMXN(result.fees.totalIvaOnFees)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-2.5 px-3 bg-slate-50 font-bold text-[#0B192C]">
+                    <span>Costo neto estimado después de restar tu Bono de Fidelidad</span>
+                    <span className={result.fees.netCostAfterBonus <= 0 ? 'text-emerald-700' : ''}>
+                      {result.fees.netCostAfterBonus <= 0
+                        ? `Bono supera cargos (+${formatMXN(Math.abs(result.fees.netCostAfterBonus))})`
+                        : formatMXN(result.fees.netCostAfterBonus)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Acordeón 2: Del supuesto a la realidad (Volatilidad histórica) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs no-print">
             <button
               type="button"
@@ -672,10 +901,10 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
               <div>
                 <span className="inline-flex items-center gap-2 text-sm font-bold text-[#0B192C]">
                   <BarChart3 className="w-4 h-4 text-[#0F766E]" />
-                  Del supuesto a la realidad · ¿Por qué mostramos un rango?
+                  Del supuesto a la realidad · Volatilidad histórica (2016–2025)
                 </span>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Los mercados no crecen en línea recta: referencia histórica 2016–2025
+                  Por qué mostramos un rango de aproximación y no una cifra garantizada
                 </p>
               </div>
               {showVolatility ? (
@@ -690,11 +919,11 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Un portafolio global diversificado en largo plazo combina años muy positivos con
                   años negativos (como 2018 o 2022). Por eso proyectamos un{' '}
-                  <strong>margen de aproximación realista</strong> en lugar de prometer una cifra
-                  exacta garantizada.
+                  <strong>margen de aproximación realista</strong> en lugar de prometer un rendimiento
+                  fijo lineal.
                 </p>
                 <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 pt-2">
-                  {historicalReturns.map((item) => {
+                  {HISTORICAL_RETURNS.map((item) => {
                     const isNeg = item.pct < 0;
                     const barHeight = Math.min(100, Math.max(18, Math.abs(item.pct) * 2.2));
                     return (
@@ -726,7 +955,68 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             )}
           </div>
 
-          {/* Tabla anual desplegable */}
+          {/* Acordeón 3: ¿Cómo calculamos tu simulación? */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs no-print">
+            <button
+              type="button"
+              onClick={() => setShowMethodology(!showMethodology)}
+              className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer"
+            >
+              <div>
+                <span className="inline-flex items-center gap-2 text-sm font-bold text-[#0B192C]">
+                  <HelpCircle className="w-4 h-4 text-[#0B192C]" />
+                  ¿Cómo calculamos tu simulación?
+                </span>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Metodología transparente, supuestos de inflación, bono, cargos e impuestos
+                </p>
+              </div>
+              {showMethodology ? (
+                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+              )}
+            </button>
+
+            {showMethodology && (
+              <div className="px-5 pb-5 pt-3 border-t border-slate-100 space-y-3 text-xs text-slate-600 leading-relaxed">
+                <p>
+                  <strong className="text-[#0B192C]">1. Rango de rendimiento ({result.returnLowPct}% – {result.returnHighPct}%):</strong>{' '}
+                  En lugar de prometer una cifra única, simulamos tu flujo mes a mes bajo dos tasas
+                  anuales efectivas de referencia ({result.returnLowPct}% conservador y{' '}
+                  {result.returnHighPct}% crecimiento) con capitalización mensual compuesta.
+                </p>
+                <p>
+                  <strong className="text-[#0B192C]">2. Bono de fidelidad y cargos descontados:</strong>{' '}
+                  Las cifras que ves ya descuentan mes a mes el cargo de gestión (0.10%/mes), el
+                  cargo administrativo de saldo inicial (0.90% trimestral durante el plazo
+                  comprometido), el cargo fijo de 15 UDIS/mes desde el mes 19 (creciendo con
+                  inflación), la prima única inicial de $500 y el IVA aplicable (16% en Art. 151;
+                  0% en Art. 93 y Art. 185), e integran el Bono de Fidelidad correspondiente al
+                  plazo y monto elegido.
+                </p>
+                <p>
+                  <strong className="text-[#0B192C]">3. Poder de compra hoy (inflación {input.inflationRate}%):</strong>{' '}
+                  Para que puedas evaluar cuánto compraría realmente ese dinero, deflactamos tanto el
+                  capital final como cada una de tus aportaciones futuras a pesos de hoy.
+                </p>
+                <p>
+                  <strong className="text-[#0B192C]">4. Tramo posterior a tus aportaciones (Cláusula 3.1):</strong>{' '}
+                  Cuando tu plazo de aportación termina antes de tu edad de retiro (por ejemplo,
+                  aportando 25 años de los 24 a los 49), proyectamos automáticamente tu capital
+                  invertido con $0/mes hasta la edad meta y te mostramos cuánto adicional generarías
+                  si decides continuar aportando.
+                </p>
+                <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                  * Simulación estrictamente ilustrativa elaborada por Asesur. Los rendimientos
+                  pasados no garantizan rendimientos futuros y las condiciones finales dependen del
+                  contrato emitido por la institución aseguradora o operadora seleccionada.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Acordeón 4: Tabla anual desplegable */}
           <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
             <button
               type="button"
@@ -752,7 +1042,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                       <th className="py-2.5 px-4 font-semibold">Año / Edad</th>
                       <th className="py-2.5 px-4 font-semibold text-right">Aportación anual</th>
                       <th className="py-2.5 px-4 font-semibold text-right">Aportado acum.</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Saldo futuro</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Rango futuro</th>
                       <th className="py-2.5 px-4 font-semibold text-right">Pesos de hoy</th>
                     </tr>
                   </thead>
@@ -763,13 +1053,13 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                           Año {row.year} ({row.age} años)
                         </td>
                         <td className="py-2 px-4 text-right text-slate-600">
-                          {row.annualContribution > 0 ? formatMXN(row.annualContribution) : '—'}
+                          {row.annualContribution > 0 ? formatMXN(row.annualContribution) : '$0'}
                         </td>
                         <td className="py-2 px-4 text-right text-slate-600">
                           {formatMXN(row.cumulativeContribution)}
                         </td>
-                        <td className="py-2 px-4 text-right font-bold text-[#0B192C]">
-                          {formatMXN(row.nominalBalance)}
+                        <td className="py-2 px-4 text-right font-bold text-[#0B192C] whitespace-nowrap">
+                          {formatMXN(row.nominalBalanceLow)} – {formatMXN(row.nominalBalanceHigh)}
                         </td>
                         <td className="py-2 px-4 text-right text-[#0F766E] font-semibold">
                           {formatMXN(row.realBalanceToday)}

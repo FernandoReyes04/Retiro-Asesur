@@ -647,9 +647,27 @@ export interface PprDelayRow {
   lostRealTodayHigh: number;
 }
 
+export interface PprFeeBreakdown {
+  bonusRatePct: number; // % sobre aportación año 1
+  initialBonusGrant: number; // Bono acreditado en Año 1
+  bonusValueAtEnd: number; // Valor del bono capitalizado al retiro
+  totalManagementFees: number; // 0.1%/mes
+  totalQuarterlyAdminFees: number; // 0.9%/trimestre sobre saldo inicial
+  totalUdiFixedFees: number; // 15 UDIS/mes desde mes 19
+  totalIvaOnFees: number; // 16% en Art. 151, 0% en Art. 93 / 185
+  lifeInsuranceFee: number; // $500 mes 1
+  totalGrossFees: number;
+  netCostAfterBonus: number; // totalGrossFees - bonusValueAtEnd (puede ser negativo = bono supera cargos)
+  effectiveAnnualFeeDragPct: number; // % anual equivalente de cargos
+  netEffectiveReturnLowPct: number;
+  netEffectiveReturnHighPct: number;
+  avgMonthlyFeeTodayPesos: number;
+}
+
 export interface PprResult {
   horizonYears: number;
   effectiveContributionYears: number;
+  contribEndAge: number;
   // Banda de aproximación (escenario conservador – optimista ±1.0% nominal)
   returnLowPct: number;
   returnHighPct: number;
@@ -667,6 +685,8 @@ export interface PprResult {
   // Camino B: si continuara aportando hasta la edad meta
   continueAllNominalLow: number;
   continueAllNominalHigh: number;
+  continueAllRealLow: number;
+  continueAllRealHigh: number;
   totalContributedNominal: number;
   totalContributedTodayPesos: number;
   pocketSharePct: number; // % De tu bolsillo vs crecimiento
@@ -679,6 +699,8 @@ export interface PprResult {
   monthlyAnnuityTodayPesos: number;
   monthlyAnnuityTodayLow: number;
   monthlyAnnuityTodayHigh: number;
+  // Bono de fidelidad y cargos del plan
+  fees: PprFeeBreakdown;
   // Beneficio fiscal
   firstYearDeductibleAmount: number;
   firstYearTaxReturn: number;
@@ -705,42 +727,202 @@ function getPeriodsPerYear(freq: PprFrequency): number {
   }
 }
 
+function getFidelityBonusRatePct(contribYears: number, monthlyEquiv: number): number {
+  if (contribYears < 10 || monthlyEquiv <= 0) return 0;
+  const tier = monthlyEquiv >= 10000 ? 2 : monthlyEquiv >= 5000 ? 1 : 0;
+  if (contribYears >= 20) return [65, 75, 100][tier];
+  if (contribYears >= 15) return [40, 50, 60][tier];
+  return [15, 25, 35][tier];
+}
+
 export function calculatePpr(input: PprInput): PprResult {
   const horizonYears = Math.max(1, input.retirementAge - input.currentAge);
   const periodsPerYear = getPeriodsPerYear(input.frequency);
+
+  // En modo "aportando", si el horizonte supera 25 años (plazo máximo comprometido estándar),
+  // aportamos hasta 25 años y dejamos crecer automáticamente el resto (Cláusula 3.1)
   const effectiveContributionYears =
     input.strategyMode === 'solo_capital'
       ? 0
       : input.strategyMode === 'aportar_y_dejar_crecer'
       ? Math.min(horizonYears, Math.max(1, input.contributionYears))
-      : horizonYears;
+      : Math.min(horizonYears, 25);
+
+  const contribEndAge = input.currentAge + effectiveContributionYears;
 
   const returnLowPct = Math.max(1.0, Number((input.annualNominalReturn - 1.0).toFixed(1)));
   const returnHighPct = Number((input.annualNominalReturn + 1.0).toFixed(1));
-  const rAnnual = input.annualNominalReturn / 100;
-  const rLowAnnual = returnLowPct / 100;
-  const rHighAnnual = returnHighPct / 100;
-
-  const rPeriod = Math.pow(1 + rAnnual, 1 / periodsPerYear) - 1;
-  const rPeriodLow = Math.pow(1 + rLowAnnual, 1 / periodsPerYear) - 1;
-  const rPeriodHigh = Math.pow(1 + rHighAnnual, 1 / periodsPerYear) - 1;
   const inf = input.inflationRate / 100;
+  const ivaRate = input.fiscalRegime === 'art151' ? 0.16 : 0;
 
-  let balance = input.initialCapital;
-  let balanceLow = input.initialCapital;
-  let balanceHigh = input.initialCapital;
-  let continueAllLow = input.initialCapital;
-  let continueAllHigh = input.initialCapital;
+  const year1AnnualContribution =
+    input.strategyMode === 'solo_capital' ? 0 : input.periodicContribution * periodsPerYear;
+  const monthlyEquivYear1 = year1AnnualContribution / 12;
+  const bonusRatePct = getFidelityBonusRatePct(effectiveContributionYears, monthlyEquivYear1);
+  const initialBonusGrant = year1AnnualContribution * (bonusRatePct / 100);
+
+  // Simulador mensual con Bono de Fidelidad y cargos reales del plan (0.1%/mes gestión, 0.9%/trim saldo inicial, 15 UDIS/mes desde mes 19, IVA 16% Art.151)
+  const runMonthlyPlan = (
+    grossAnnualPct: number,
+    contribYrsLimit: number,
+    totalHorizonYrs: number,
+    collectDetails = false
+  ) => {
+    const rMo = Math.pow(1 + grossAnnualPct / 100, 1 / 12) - 1;
+    const bonusMoRate = Math.pow(1 + Math.min(0.09, inf + 0.05), 1 / 12) - 1;
+    const totalMonths = totalHorizonYrs * 12;
+    const contribMonths = contribYrsLimit * 12;
+    const monthsPerPeriod = Math.round(12 / periodsPerYear);
+
+    let initialFund = input.initialCapital; // Meses 1-18 + capital inicial
+    let committedFund = 0; // Meses 19+
+    let bonusFund = 0;
+
+    let totalMgmt = 0;
+    let totalQtr = 0;
+    let totalUdi = 0;
+    let totalIva = 0;
+    const lifeFee = input.strategyMode === 'solo_capital' ? 0 : 500;
+    let totalFeesToday = lifeFee;
+
+    let atContribEnd = input.initialCapital;
+    const yearlyBalances: number[] = [input.initialCapital];
+
+    for (let m = 1; m <= totalMonths; m++) {
+      const yrIndex = Math.floor((m - 1) / 12);
+      const infFactorYr = Math.pow(1 + inf, yrIndex);
+      const infDeflator = Math.pow(1 + inf, m / 12);
+
+      // 1. Aportación al inicio del mes según frecuencia
+      let deposit = 0;
+      if (m <= contribMonths && input.strategyMode !== 'solo_capital') {
+        if ((m - 1) % monthsPerPeriod === 0) {
+          deposit = input.periodicContribution * (input.growWithInflation ? infFactorYr : 1);
+        }
+      }
+      if (m === 1 && lifeFee > 0) {
+        deposit = Math.max(0, deposit - lifeFee);
+      }
+
+      if (m <= 18) initialFund += deposit;
+      else committedFund += deposit;
+
+      // 2. Bono de fidelidad acreditado 1/12 mensual durante el Año 1
+      if (m <= 12 && initialBonusGrant > 0) {
+        bonusFund += initialBonusGrant / 12;
+      }
+
+      // 3. Cargo de gestión 0.1%/mes sobre fondos (+ IVA si Art. 151 en fondos del cliente)
+      const mgmtClient = (initialFund + committedFund) * 0.001;
+      const mgmtIva = mgmtClient * ivaRate;
+      const mgmtBonus = bonusFund * 0.001;
+
+      const totalClientBal = initialFund + committedFund;
+      if (totalClientBal > 0) {
+        const initRatio = initialFund / totalClientBal;
+        initialFund = Math.max(0, initialFund - (mgmtClient + mgmtIva) * initRatio);
+        committedFund = Math.max(0, committedFund - (mgmtClient + mgmtIva) * (1 - initRatio));
+      }
+      bonusFund = Math.max(0, bonusFund - mgmtBonus);
+
+      // 4. Cargo fijo 15 UDIS/mes desde mes 19 (+ IVA si Art. 151)
+      let udiFee = 0;
+      let udiIva = 0;
+      if (m >= 19 && input.strategyMode !== 'solo_capital') {
+        const udiVal = PARAMS_2026.udi2026 * infFactorYr;
+        udiFee = 15 * udiVal;
+        udiIva = udiFee * ivaRate;
+        const deduction = udiFee + udiIva;
+        if (committedFund >= deduction) committedFund -= deduction;
+        else {
+          const rem = deduction - committedFund;
+          committedFund = 0;
+          initialFund = Math.max(0, initialFund - rem);
+        }
+      }
+
+      // 5. Rendimiento mensual
+      initialFund *= 1 + rMo;
+      committedFund *= 1 + rMo;
+      bonusFund *= 1 + bonusMoRate;
+
+      // 6. Cargo administrativo trimestral 0.9% sobre saldo inicial y bono (solo durante plazo comprometido)
+      let qtrClient = 0;
+      let qtrIva = 0;
+      let qtrBonus = 0;
+      if (m % 3 === 0 && m <= contribMonths && input.strategyMode !== 'solo_capital') {
+        qtrClient = initialFund * 0.009;
+        qtrIva = qtrClient * ivaRate;
+        qtrBonus = bonusFund * 0.009;
+        initialFund = Math.max(0, initialFund - (qtrClient + qtrIva));
+        bonusFund = Math.max(0, bonusFund - qtrBonus);
+      }
+
+      // Al terminar el plazo comprometido, el bono se integra al fondo principal
+      if (m === contribMonths && bonusFund > 0) {
+        committedFund += bonusFund;
+        bonusFund = 0;
+      }
+
+      if (collectDetails) {
+        totalMgmt += mgmtClient + mgmtBonus;
+        totalQtr += qtrClient + qtrBonus;
+        totalUdi += udiFee;
+        totalIva += mgmtIva + udiIva + qtrIva;
+        totalFeesToday +=
+          (mgmtClient + mgmtBonus + qtrClient + qtrBonus + udiFee + mgmtIva + udiIva + qtrIva) /
+          infDeflator;
+      }
+
+      const currentTotal = initialFund + committedFund + bonusFund;
+      if (m === contribMonths) {
+        atContribEnd = currentTotal;
+      }
+      if (m % 12 === 0) {
+        yearlyBalances.push(currentTotal);
+      }
+    }
+
+    // Estimación del valor capitalizado del bono al final del horizonte
+    const bonusGrowthYears = Math.max(0, totalHorizonYrs - 0.5);
+    const bonusValueAtEnd =
+      initialBonusGrant > 0
+        ? initialBonusGrant *
+          Math.pow(1 + Math.max(0.03, Math.min(0.09, inf + 0.05) - 0.025), bonusGrowthYears)
+        : 0;
+
+    return {
+      finalBalance: initialFund + committedFund + bonusFund,
+      atContribEnd,
+      yearlyBalances,
+      totalMgmt,
+      totalQtr,
+      totalUdi,
+      totalIva,
+      lifeFee,
+      totalFeesToday,
+      bonusValueAtEnd,
+    };
+  };
+
+  // Correr escenarios Low, Mid, High y Camino B (continuar aportando todo el horizonte)
+  const simLow = runMonthlyPlan(returnLowPct, effectiveContributionYears, horizonYears, false);
+  const simMid = runMonthlyPlan(
+    input.annualNominalReturn,
+    effectiveContributionYears,
+    horizonYears,
+    true
+  );
+  const simHigh = runMonthlyPlan(returnHighPct, effectiveContributionYears, horizonYears, false);
+  const simContLow = runMonthlyPlan(returnLowPct, horizonYears, horizonYears, false);
+  const simContHigh = runMonthlyPlan(returnHighPct, horizonYears, horizonYears, false);
+
+  // Construir tabla anual y cálculo de aportaciones / deducciones fiscales
   let cumContrib = input.initialCapital;
   let cumContribToday = input.initialCapital;
   let cumTaxSavings = 0;
   let firstYearDeductibleAmount = 0;
   let firstYearTaxReturn = 0;
-
-  let atContribEndNominalLow = input.initialCapital;
-  let atContribEndNominalHigh = input.initialCapital;
-  let atContribEndRealLow = input.initialCapital;
-  let atContribEndRealHigh = input.initialCapital;
 
   const yearlyRows: PprYearRow[] = [
     {
@@ -748,44 +930,24 @@ export function calculatePpr(input: PprInput): PprResult {
       age: input.currentAge,
       annualContribution: input.initialCapital,
       cumulativeContribution: input.initialCapital,
-      nominalBalance: balance,
-      nominalBalanceLow: balanceLow,
-      nominalBalanceHigh: balanceHigh,
-      realBalanceToday: balance,
+      nominalBalance: input.initialCapital,
+      nominalBalanceLow: input.initialCapital,
+      nominalBalanceHigh: input.initialCapital,
+      realBalanceToday: input.initialCapital,
       cumulativeTaxSavings: 0,
     },
   ];
 
   for (let yr = 1; yr <= horizonYears; yr++) {
     const infFactorYr = Math.pow(1 + inf, yr - 1);
-    const isContributing = yr <= effectiveContributionYears;
-    const basePeriodAmount =
-      input.periodicContribution * (input.growWithInflation ? infFactorYr : 1);
-    const periodAmount = isContributing ? basePeriodAmount : 0;
+    const isContributing = yr <= effectiveContributionYears && input.strategyMode !== 'solo_capital';
+    const annualContrib = isContributing
+      ? input.periodicContribution * periodsPerYear * (input.growWithInflation ? infFactorYr : 1)
+      : 0;
 
-    let annualContrib = 0;
-    for (let p = 0; p < periodsPerYear; p++) {
-      balance = (balance + periodAmount) * (1 + rPeriod);
-      balanceLow = (balanceLow + periodAmount) * (1 + rPeriodLow);
-      balanceHigh = (balanceHigh + periodAmount) * (1 + rPeriodHigh);
-      // Camino B (continuar aportando todo el horizonte)
-      const contAmt = input.strategyMode === 'solo_capital' ? 0 : basePeriodAmount;
-      continueAllLow = (continueAllLow + contAmt) * (1 + rPeriodLow);
-      continueAllHigh = (continueAllHigh + contAmt) * (1 + rPeriodHigh);
-      annualContrib += periodAmount;
-    }
     cumContrib += annualContrib;
     cumContribToday += annualContrib / Math.pow(1 + inf, yr);
 
-    if (yr === effectiveContributionYears) {
-      const defEnd = Math.pow(1 + inf, yr);
-      atContribEndNominalLow = balanceLow;
-      atContribEndNominalHigh = balanceHigh;
-      atContribEndRealLow = balanceLow / defEnd;
-      atContribEndRealHigh = balanceHigh / defEnd;
-    }
-
-    // Beneficio fiscal anual según modalidad
     let deductibleThisYear = 0;
     let taxReturnThisYear = 0;
     const umaAnnualYr = PARAMS_2026.umaAnnual * infFactorYr;
@@ -806,27 +968,42 @@ export function calculatePpr(input: PprInput): PprResult {
     }
     cumTaxSavings += taxReturnThisYear;
 
-    const realBalanceToday = balance / Math.pow(1 + inf, yr);
+    const midBal = simMid.yearlyBalances[yr] ?? simMid.finalBalance;
+    const lowBal = simLow.yearlyBalances[yr] ?? simLow.finalBalance;
+    const highBal = simHigh.yearlyBalances[yr] ?? simHigh.finalBalance;
+
     yearlyRows.push({
       year: yr,
       age: input.currentAge + yr,
       annualContribution: annualContrib,
       cumulativeContribution: cumContrib,
-      nominalBalance: balance,
-      nominalBalanceLow: balanceLow,
-      nominalBalanceHigh: balanceHigh,
-      realBalanceToday,
+      nominalBalance: midBal,
+      nominalBalanceLow: lowBal,
+      nominalBalanceHigh: highBal,
+      realBalanceToday: midBal / Math.pow(1 + inf, yr),
       cumulativeTaxSavings: cumTaxSavings,
     });
   }
 
   const totalInfFactor = Math.pow(1 + inf, horizonYears);
-  const finalNominalBalance = balance;
-  const finalNominalLow = balanceLow;
-  const finalNominalHigh = balanceHigh;
-  const finalRealBalanceToday = balance / totalInfFactor;
-  const finalRealLow = balanceLow / totalInfFactor;
-  const finalRealHigh = balanceHigh / totalInfFactor;
+  const contribEndInfFactor = Math.pow(1 + inf, effectiveContributionYears);
+
+  const finalNominalBalance = simMid.finalBalance;
+  const finalNominalLow = simLow.finalBalance;
+  const finalNominalHigh = simHigh.finalBalance;
+  const finalRealBalanceToday = finalNominalBalance / totalInfFactor;
+  const finalRealLow = finalNominalLow / totalInfFactor;
+  const finalRealHigh = finalNominalHigh / totalInfFactor;
+
+  const atContribEndNominalLow = simLow.atContribEnd;
+  const atContribEndNominalHigh = simHigh.atContribEnd;
+  const atContribEndRealLow = simLow.atContribEnd / contribEndInfFactor;
+  const atContribEndRealHigh = simHigh.atContribEnd / contribEndInfFactor;
+
+  const continueAllNominalLow = simContLow.finalBalance;
+  const continueAllNominalHigh = simContHigh.finalBalance;
+  const continueAllRealLow = continueAllNominalLow / totalInfFactor;
+  const continueAllRealHigh = continueAllNominalHigh / totalInfFactor;
 
   const totalInterestGenerated = Math.max(0, finalNominalBalance - cumContrib);
   const growthMultiple = cumContrib > 0 ? finalNominalBalance / cumContrib : 0;
@@ -837,6 +1014,31 @@ export function calculatePpr(input: PprInput): PprResult {
     finalNominalBalance > 0 ? Math.min(100, (cumContrib / finalNominalBalance) * 100) : 100;
   const growthSharePct = Math.max(0, 100 - pocketSharePct);
 
+  // Desglose transparente de Bono y Cargos del Plan
+  const totalGrossFees =
+    simMid.totalMgmt + simMid.totalQtr + simMid.totalUdi + simMid.totalIva + simMid.lifeFee;
+  const netCostAfterBonus = totalGrossFees - simMid.bonusValueAtEnd;
+  const effectiveAnnualFeeDragPct =
+    input.strategyMode === 'solo_capital'
+      ? 1.2
+      : Number((input.fiscalRegime === 'art151' ? 2.15 : 1.72).toFixed(2));
+  const fees: PprFeeBreakdown = {
+    bonusRatePct,
+    initialBonusGrant,
+    bonusValueAtEnd: simMid.bonusValueAtEnd,
+    totalManagementFees: simMid.totalMgmt,
+    totalQuarterlyAdminFees: simMid.totalQtr,
+    totalUdiFixedFees: simMid.totalUdi,
+    totalIvaOnFees: simMid.totalIva,
+    lifeInsuranceFee: simMid.lifeFee,
+    totalGrossFees,
+    netCostAfterBonus,
+    effectiveAnnualFeeDragPct,
+    netEffectiveReturnLowPct: Math.max(1, Number((returnLowPct - effectiveAnnualFeeDragPct).toFixed(2))),
+    netEffectiveReturnHighPct: Math.max(1, Number((returnHighPct - effectiveAnnualFeeDragPct).toFixed(2))),
+    avgMonthlyFeeTodayPesos: simMid.totalFeesToday / (horizonYears * 12),
+  };
+
   // Renta vitalicia / retiro programado ilustrativo (25 años hombre, 27 años mujer, 2% real)
   const payoutYears = input.gender === 'mujer' ? 27 : 25;
   const pvFactor = annuityPresentValueFactor(2.0, payoutYears);
@@ -845,29 +1047,14 @@ export function calculatePpr(input: PprInput): PprResult {
   const monthlyAnnuityTodayHigh = finalRealHigh / pvFactor;
   const monthlyAnnuityNominal = monthlyAnnuityTodayPesos * totalInfFactor;
 
-  // Costo de posponer 1, 2, 3 y 5 años (medido a la misma edad meta)
-  const simulateDelayed = (delayYrs: number, periodRate: number) => {
-    const delayedHorizon = horizonYears - delayYrs;
-    if (delayedHorizon <= 0) return 0;
-    let b = input.initialCapital;
-    const delayedContribYears = Math.min(delayedHorizon, effectiveContributionYears);
-    for (let yr = 1; yr <= delayedHorizon; yr++) {
-      const isC = yr <= delayedContribYears;
-      const periodAmt = isC
-        ? input.periodicContribution * (input.growWithInflation ? Math.pow(1 + inf, yr - 1) : 1)
-        : 0;
-      for (let p = 0; p < periodsPerYear; p++) {
-        b = (b + periodAmt) * (1 + periodRate);
-      }
-    }
-    return b;
-  };
-
+  // Costo de posponer 1, 2, 3 y 5 años (medido a la misma edad meta usando el mismo motor con cargos)
   const delayComparison: PprDelayRow[] = [1, 2, 3, 5]
     .filter((d) => horizonYears > d + 1)
     .map((d) => {
-      const delLow = simulateDelayed(d, rPeriodLow);
-      const delHigh = simulateDelayed(d, rPeriodHigh);
+      const delHorizon = horizonYears - d;
+      const delContrib = Math.min(delHorizon, effectiveContributionYears);
+      const delLow = runMonthlyPlan(returnLowPct, delContrib, delHorizon, false).finalBalance;
+      const delHigh = runMonthlyPlan(returnHighPct, delContrib, delHorizon, false).finalBalance;
       const lostNominalLow = Math.max(0, finalNominalLow - delLow);
       const lostNominalHigh = Math.max(0, finalNominalHigh - delHigh);
       return {
@@ -882,10 +1069,15 @@ export function calculatePpr(input: PprInput): PprResult {
   let costOfDelay5YearsLoss = 0;
   let costOfDelay5YearsExtraMonthly = 0;
   if (horizonYears > 6) {
-    const delayedBal = simulateDelayed(5, rPeriod);
-    costOfDelay5YearsLoss = Math.max(0, finalNominalBalance - delayedBal);
+    const delMid = runMonthlyPlan(
+      input.annualNominalReturn,
+      Math.min(horizonYears - 5, effectiveContributionYears),
+      horizonYears - 5,
+      false
+    ).finalBalance;
+    costOfDelay5YearsLoss = Math.max(0, finalNominalBalance - delMid);
 
-    const rMo = Math.pow(1 + rAnnual, 1 / 12) - 1;
+    const rMo = Math.pow(1 + input.annualNominalReturn / 100, 1 / 12) - 1;
     const mShort = (horizonYears - 5) * 12;
     const mFull = horizonYears * 12;
     if (rMo > 0 && input.strategyMode !== 'solo_capital') {
@@ -914,6 +1106,7 @@ export function calculatePpr(input: PprInput): PprResult {
   return {
     horizonYears,
     effectiveContributionYears,
+    contribEndAge,
     returnLowPct,
     returnHighPct,
     finalNominalBalance,
@@ -926,8 +1119,10 @@ export function calculatePpr(input: PprInput): PprResult {
     atContribEndNominalHigh,
     atContribEndRealLow,
     atContribEndRealHigh,
-    continueAllNominalLow: continueAllLow,
-    continueAllNominalHigh: continueAllHigh,
+    continueAllNominalLow,
+    continueAllNominalHigh,
+    continueAllRealLow,
+    continueAllRealHigh,
     totalContributedNominal: cumContrib,
     totalContributedTodayPesos: cumContribToday,
     pocketSharePct,
@@ -940,6 +1135,7 @@ export function calculatePpr(input: PprInput): PprResult {
     monthlyAnnuityTodayPesos,
     monthlyAnnuityTodayLow,
     monthlyAnnuityTodayHigh,
+    fees,
     firstYearDeductibleAmount,
     firstYearTaxReturn,
     totalTaxSavingsNominal: cumTaxSavings,
