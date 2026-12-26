@@ -7,7 +7,7 @@ import {
   Sparkles,
   CheckCircle2,
   ArrowDown,
-  PlayCircle,
+  BookOpen,
   Menu,
   X,
 } from 'lucide-react';
@@ -115,7 +115,7 @@ export function App() {
             </span>
             <div className="leading-tight truncate">
               <p className="text-sm font-extrabold tracking-tight text-[#0B192C] truncate">
-                ASESUR <span className="font-medium text-[#C9963B]">Vlog & Retiro</span>
+                ASESUR <span className="font-medium text-[#C9963B]">Blog & Retiro</span>
               </p>
               <p className="text-[10px] text-slate-500 font-medium hidden sm:block">
                 Educación Financiera y Simulador
@@ -197,7 +197,7 @@ export function App() {
         <section className="text-center max-w-3xl mx-auto no-print">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-[#8F651D] text-[10px] sm:text-xs font-semibold mb-3 sm:mb-5">
             <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            Vlog de Retiro · Asesur · Datos Reales 2026
+            Blog de Retiro · Asesur · Datos Reales 2026
           </span>
 
           <h1 className="font-display text-[clamp(1.85rem,5.5vw,3.85rem)] text-[#0B192C] tracking-tight leading-[1.08]">
@@ -206,8 +206,8 @@ export function App() {
           </h1>
 
           <p className="mt-3 sm:mt-4 text-xs sm:text-sm lg:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Bienvenido a mi espacio educativo de planeación patrimonial. Aquí comparto cápsulas
-            prácticas sobre <strong>Ley 97 (AFORE)</strong> y <strong>PPR</strong>, junto con mi{' '}
+            Bienvenido a mi espacio educativo de planeación patrimonial. Aquí comparto explicaciones
+            claras sobre <strong>Ley 97 (AFORE)</strong> y <strong>PPR</strong>, junto con mi{' '}
             <strong>simulador interactivo</strong> para que veas tus números reales hoy mismo.
           </p>
 
@@ -220,11 +220,11 @@ export function App() {
               <ArrowDown className="w-4 h-4 text-[#E5B869]" />
             </a>
             <a
-              href="#vlog"
+              href="#blog"
               className="inline-flex items-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 text-xs sm:text-sm font-bold transition-colors"
             >
-              <PlayCircle className="w-4 h-4 text-[#C9963B]" />
-              Ver cápsulas del vlog
+              <BookOpen className="w-4 h-4 text-[#C9963B]" />
+              Leer explicaciones
             </a>
           </div>
         </section>
@@ -297,7 +297,7 @@ export function App() {
           <div className="space-y-1 max-w-2xl">
             <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E]" />
-              ASESUR · Vlog de Retiro y Simulador Patrimonial
+              ASESUR · Blog de Retiro y Simulador Patrimonial
             </p>
             <p className="leading-relaxed">
               Las proyecciones son estimaciones ilustrativas basadas en la Ley del Seguro Social
