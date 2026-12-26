@@ -687,6 +687,11 @@ export interface PprResult {
   continueAllNominalHigh: number;
   continueAllRealLow: number;
   continueAllRealHigh: number;
+  // Extra 5 años en Retiro Flexible (Art. 93 a los 60 → 65)
+  extra5YearsNominalLow: number;
+  extra5YearsNominalHigh: number;
+  extra5YearsRealLow: number;
+  extra5YearsRealHigh: number;
   totalContributedNominal: number;
   totalContributedTodayPesos: number;
   pocketSharePct: number; // % De tu bolsillo vs crecimiento
@@ -825,11 +830,11 @@ export function calculatePpr(input: PprInput): PprResult {
       }
       bonusFund = Math.max(0, bonusFund - mgmtBonus);
 
-      // 4. Cargo fijo 15 UDIS/mes desde mes 19 (+ IVA si Art. 151)
+      // 4. Cargo fijo 15 UDIS/mes desde mes 19 (+ IVA si Art. 151), UDI creciendo mensualmente con inflación
       let udiFee = 0;
       let udiIva = 0;
       if (m >= 19 && input.strategyMode !== 'solo_capital') {
-        const udiVal = PARAMS_2026.udi2026 * infFactorYr;
+        const udiVal = PARAMS_2026.udi2026 * Math.pow(1 + inf, (m - 1) / 12);
         udiFee = 15 * udiVal;
         udiIva = udiFee * ivaRate;
         const deduction = udiFee + udiIva;
@@ -916,13 +921,16 @@ export function calculatePpr(input: PprInput): PprResult {
   const simHigh = runMonthlyPlan(returnHighPct, effectiveContributionYears, horizonYears, false);
   const simContLow = runMonthlyPlan(returnLowPct, horizonYears, horizonYears, false);
   const simContHigh = runMonthlyPlan(returnHighPct, horizonYears, horizonYears, false);
+  const simExtra5Low = runMonthlyPlan(returnLowPct, effectiveContributionYears, horizonYears + 5, false);
+  const simExtra5High = runMonthlyPlan(returnHighPct, effectiveContributionYears, horizonYears + 5, false);
 
-  // Construir tabla anual y cálculo de aportaciones / deducciones fiscales
+  // Construir tabla anual y cálculo de aportaciones (deflactadas mes a mes) / deducciones fiscales
   let cumContrib = input.initialCapital;
   let cumContribToday = input.initialCapital;
   let cumTaxSavings = 0;
   let firstYearDeductibleAmount = 0;
   let firstYearTaxReturn = 0;
+  const monthsPerPeriodCalc = Math.round(12 / periodsPerYear);
 
   const yearlyRows: PprYearRow[] = [
     {
@@ -941,12 +949,18 @@ export function calculatePpr(input: PprInput): PprResult {
   for (let yr = 1; yr <= horizonYears; yr++) {
     const infFactorYr = Math.pow(1 + inf, yr - 1);
     const isContributing = yr <= effectiveContributionYears && input.strategyMode !== 'solo_capital';
-    const annualContrib = isContributing
-      ? input.periodicContribution * periodsPerYear * (input.growWithInflation ? infFactorYr : 1)
-      : 0;
-
+    let annualContrib = 0;
+    if (isContributing) {
+      for (let mInYr = 0; mInYr < 12; mInYr++) {
+        if (mInYr % monthsPerPeriodCalc === 0) {
+          const dep = input.periodicContribution * (input.growWithInflation ? infFactorYr : 1);
+          const monthAbs = (yr - 1) * 12 + mInYr;
+          annualContrib += dep;
+          cumContribToday += dep / Math.pow(1 + inf, monthAbs / 12);
+        }
+      }
+    }
     cumContrib += annualContrib;
-    cumContribToday += annualContrib / Math.pow(1 + inf, yr);
 
     let deductibleThisYear = 0;
     let taxReturnThisYear = 0;
@@ -1005,13 +1019,20 @@ export function calculatePpr(input: PprInput): PprResult {
   const continueAllRealLow = continueAllNominalLow / totalInfFactor;
   const continueAllRealHigh = continueAllNominalHigh / totalInfFactor;
 
+  const extra5InfFactor = Math.pow(1 + inf, horizonYears + 5);
+  const extra5YearsNominalLow = simExtra5Low.finalBalance;
+  const extra5YearsNominalHigh = simExtra5High.finalBalance;
+  const extra5YearsRealLow = extra5YearsNominalLow / extra5InfFactor;
+  const extra5YearsRealHigh = extra5YearsNominalHigh / extra5InfFactor;
+
   const totalInterestGenerated = Math.max(0, finalNominalBalance - cumContrib);
   const growthMultiple = cumContrib > 0 ? finalNominalBalance / cumContrib : 0;
   const growthMultipleLow = cumContrib > 0 ? finalNominalLow / cumContrib : 0;
   const growthMultipleHigh = cumContrib > 0 ? finalNominalHigh / cumContrib : 0;
 
+  // Proporción conservadora sobre escenario bajo (para no sobrestimar el crecimiento)
   const pocketSharePct =
-    finalNominalBalance > 0 ? Math.min(100, (cumContrib / finalNominalBalance) * 100) : 100;
+    finalNominalLow > 0 ? Math.min(100, (cumContrib / finalNominalLow) * 100) : 100;
   const growthSharePct = Math.max(0, 100 - pocketSharePct);
 
   // Desglose transparente de Bono y Cargos del Plan
@@ -1123,6 +1144,10 @@ export function calculatePpr(input: PprInput): PprResult {
     continueAllNominalHigh,
     continueAllRealLow,
     continueAllRealHigh,
+    extra5YearsNominalLow,
+    extra5YearsNominalHigh,
+    extra5YearsRealLow,
+    extra5YearsRealHigh,
     totalContributedNominal: cumContrib,
     totalContributedTodayPesos: cumContribToday,
     pocketSharePct,

@@ -94,7 +94,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
     periodicContribution: 5000,
     frequency: 'mensual',
     contributionYears: 15,
-    growWithInflation: false,
+    growWithInflation: true,
     annualNominalReturn: 11.0, // Rango por defecto: 10% – 12% anual
     inflationRate: 4.0,
     fiscalRegime: 'art151',
@@ -726,6 +726,15 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                 <strong>{formatMXN(result.finalRealHigh)}</strong> (tus aportaciones equivaldrían a{' '}
                 <strong>{formatMXN(result.totalContributedTodayPesos)}</strong> de hoy).
               </p>
+
+              {input.fiscalRegime === 'art93' && input.retirementAge === 60 && (
+                <p className="text-xs text-[#0F766E] font-medium mt-2.5 leading-relaxed tabular-nums">
+                  <strong>Y si a tus 60 decides dejarlo invertido 5 años más hasta tus 65 años:</strong>{' '}
+                  {formatMXN(result.extra5YearsNominalLow)} –{' '}
+                  {formatMXN(result.extra5YearsNominalHigh)} (equivale hoy a{' '}
+                  {formatMXN(result.extra5YearsRealLow)} – {formatMXN(result.extra5YearsRealHigh)}).
+                </p>
+              )}
             </div>
 
             {/* Bloque 3: Total aportado + Barra De tu bolsillo vs Crecimiento + Punto de partida */}

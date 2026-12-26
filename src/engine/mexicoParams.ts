@@ -14,7 +14,7 @@ export const PARAMS_2026 = {
   tope1385UmaDaily: 117.31 * 13.85, // 1,624.74 (referencia DOF 21/10/2026)
   pmgMonthly2026: 10636.54, // Pensión Mínima Garantizada Ley 73 vigente 2026
   salarioMinimoDaily2026: 315.04,
-  udi2026: 8.98,
+  udi2026: 8.849589, // UDI Banxico referencia 2026
   defaultInflation: 4.0,
   defaultSmGrowth: 7.5,
   isrExemptDailyUma: 15, // Art. 93 frac. IV LISR: 15 UMAs diarias exentas en pensiones
