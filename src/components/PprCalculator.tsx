@@ -107,6 +107,8 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
   const [showVolatility, setShowVolatility] = useState(false);
   const [showMethodology, setShowMethodology] = useState(false);
   const [showTable, setShowTable] = useState(false);
+  const [horizonMode, setHorizonMode] = useState<'por_edad' | 'plazo_fijo'>('por_edad');
+  const [customTargetAgeMode, setCustomTargetAgeMode] = useState(false);
 
   useEffect(() => {
     if (externalPreset) {
@@ -129,15 +131,39 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
   const update = <K extends keyof PprInput>(key: K, value: PprInput[K]) => {
     setInput((prev) => {
       const next = { ...prev, [key]: value };
-      if (key === 'strategyMode' && value === 'solo_capital' && next.initialCapital === 0) {
-        next.initialCapital = 300000;
+      if (key === 'strategyMode') {
+        if (value === 'solo_capital' && next.initialCapital === 0) {
+          next.initialCapital = 300000;
+        }
+        if (value === 'aportar_y_dejar_crecer') {
+          setHorizonMode('plazo_fijo');
+        } else if (value === 'aportando') {
+          setHorizonMode('por_edad');
+        }
       }
       return next;
     });
   };
 
+  const handleHorizonModeChange = (mode: 'por_edad' | 'plazo_fijo') => {
+    setHorizonMode(mode);
+    if (mode === 'plazo_fijo') {
+      setInput((p) => ({
+        ...p,
+        strategyMode: 'aportar_y_dejar_crecer',
+        contributionYears: Math.min(25, Math.max(10, p.contributionYears || 15)),
+      }));
+    } else {
+      setInput((p) => ({
+        ...p,
+        strategyMode: p.strategyMode === 'solo_capital' ? 'solo_capital' : 'aportando',
+      }));
+    }
+  };
+
   const handleObjectiveSelect = (regime: PprFiscalRegime) => {
     const opt = OBJECTIVE_OPTIONS.find((o) => o.id === regime);
+    setCustomTargetAgeMode(false);
     setInput((prev) => ({
       ...prev,
       fiscalRegime: regime,
@@ -290,10 +316,10 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
             <p className="text-xs text-[#0F766E] mt-2 leading-relaxed">{activeObjective.helper}</p>
           </div>
 
-          {/* Edades */}
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Edad actual</label>
+          {/* Edad actual */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Edad actual</label>
+            <div className="relative">
               <NumericInput
                 min={18}
                 max={70}
@@ -302,25 +328,176 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   setInput((p) => ({
                     ...p,
                     currentAge: val,
-                    retirementAge: p.retirementAge <= val ? Math.min(80, val + 5) : p.retirementAge,
+                    retirementAge: p.retirementAge <= val ? Math.min(80, val + 10) : p.retirementAge,
                   }))
                 }
                 ariaLabel="Edad actual"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#C9963B]"
+                className="w-full rounded-xl border border-slate-200 px-3.5 pr-14 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Edad meta retiro</label>
-              <NumericInput
-                min={Math.min(75, input.currentAge + 1)}
-                max={85}
-                value={input.retirementAge}
-                onChange={(val) => update('retirementAge', val)}
-                ariaLabel="Edad meta de retiro"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#C9963B]"
-              />
+              <span className="absolute right-3.5 top-2.5 text-xs text-slate-400">años</span>
             </div>
           </div>
+
+          {/* ¿Hasta cuándo quieres simular? (Hasta mis 65 / Por edad vs Plazo fijo de aportación) */}
+          {input.strategyMode !== 'solo_capital' ? (
+            <div className="space-y-3">
+              <label className="block text-xs font-bold text-[#0B192C]">
+                ¿Hasta cuándo quieres simular?
+              </label>
+
+              {/* Segmented Pill Toggle */}
+              <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#DDF4F7] gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleHorizonModeChange('por_edad')}
+                  className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    horizonMode === 'por_edad'
+                      ? 'bg-white text-[#0B192C] shadow-xs'
+                      : 'text-slate-600 hover:text-[#0B192C]'
+                  }`}
+                >
+                  {input.fiscalRegime === 'art93' ? 'Por edad' : 'Hasta mis 65 años'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleHorizonModeChange('plazo_fijo')}
+                  className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    horizonMode === 'plazo_fijo'
+                      ? 'bg-white text-[#0B192C] shadow-xs'
+                      : 'text-slate-600 hover:text-[#0B192C]'
+                  }`}
+                >
+                  Plazo fijo de aportación
+                </button>
+              </div>
+
+              <p className="text-[11px] text-slate-600 leading-snug">
+                {input.fiscalRegime === 'art151' &&
+                  'En PPR Art. 151 la edad legal de retiro exento de ISR es a los 65 años.'}
+                {input.fiscalRegime === 'art93' &&
+                  'En Art. 93 tu retiro queda exento de ISR al cumplir 60 años y 5 años de permanencia.'}
+                {input.fiscalRegime === 'art185' &&
+                  'En Art. 185 la edad de retiro programada de referencia es a los 65 años.'}
+              </p>
+
+              {/* Opciones de edad en Art. 93 cuando está en Por edad */}
+              {horizonMode === 'por_edad' && input.fiscalRegime === 'art93' && (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {[60, 65].map((ageOpt) => {
+                      const selected = !customTargetAgeMode && input.retirementAge === ageOpt;
+                      return (
+                        <button
+                          key={ageOpt}
+                          type="button"
+                          onClick={() => {
+                            setCustomTargetAgeMode(false);
+                            update('retirementAge', Math.max(input.currentAge + 5, ageOpt));
+                          }}
+                          className={`py-2 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                              : 'bg-white text-[#0B192C] border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {ageOpt} años
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setCustomTargetAgeMode(true)}
+                      className={`py-2 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                        customTargetAgeMode
+                          ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                          : 'bg-white text-[#0B192C] border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      Otra edad
+                    </button>
+                  </div>
+
+                  {customTargetAgeMode && (
+                    <div className="relative">
+                      <NumericInput
+                        min={Math.min(75, input.currentAge + 5)}
+                        max={85}
+                        value={input.retirementAge}
+                        onChange={(val) => update('retirementAge', val)}
+                        ariaLabel="Otra edad meta de retiro"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 pr-14 py-2 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
+                      />
+                      <span className="absolute right-3.5 top-2 text-xs text-slate-400">años</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Plazo fijo de aportación (10, 15, 20, 25 años + input libre) */}
+              {horizonMode === 'plazo_fijo' && (
+                <div className="space-y-2.5 pt-0.5">
+                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                    {[10, 15, 20, 25].map((yrs) => {
+                      const selected = input.contributionYears === yrs;
+                      return (
+                        <button
+                          key={yrs}
+                          type="button"
+                          onClick={() => update('contributionYears', yrs)}
+                          className={`py-2 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                              : 'bg-white text-[#0B192C] border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {yrs} años
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-600 mb-1">
+                      O escribe cuántos años quieres aportar
+                    </label>
+                    <div className="relative">
+                      <NumericInput
+                        min={1}
+                        max={Math.min(25, Math.max(1, result.horizonYears))}
+                        value={input.contributionYears}
+                        onChange={(val) => update('contributionYears', val)}
+                        ariaLabel="Años de aportación"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 pr-14 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
+                      />
+                      <span className="absolute right-3.5 top-2.5 text-xs text-slate-400">años</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1.5">
+                      Tiempo que aportas (de 10 a 25 años) | Tu retiro exento en{' '}
+                      {input.fiscalRegime === 'art93' ? 'Art. 93 es desde los 60' : 'Art. 151 es a los 65'}{' '}
+                      años.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                Edad meta retiro
+              </label>
+              <div className="relative">
+                <NumericInput
+                  min={Math.min(75, input.currentAge + 1)}
+                  max={85}
+                  value={input.retirementAge}
+                  onChange={(val) => update('retirementAge', val)}
+                  ariaLabel="Edad meta de retiro"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 pr-14 py-2.5 text-sm font-bold text-[#0B192C] tabular-nums focus:outline-none focus:border-[#0F766E]"
+                />
+                <span className="absolute right-3.5 top-2.5 text-xs text-slate-400">años</span>
+              </div>
+            </div>
+          )}
 
           {/* Capital inicial */}
           <div>
@@ -419,26 +596,6 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                   </>
                 )}
               </div>
-
-              {input.strategyMode === 'aportar_y_dejar_crecer' && (
-                <div className="rounded-xl bg-amber-50/60 border border-amber-200/70 p-3.5">
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="font-semibold text-amber-950">¿Cuántos años vas a aportar?</span>
-                    <span className="font-bold text-[#0B192C] tabular-nums">
-                      {result.effectiveContributionYears} años (deja crecer {bridgeYears} años)
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={3}
-                    max={Math.max(3, result.horizonYears - 1)}
-                    step={1}
-                    value={Math.min(input.contributionYears, Math.max(3, result.horizonYears - 1))}
-                    onChange={(e) => update('contributionYears', Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-              )}
 
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
