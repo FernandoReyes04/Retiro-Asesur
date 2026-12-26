@@ -272,14 +272,9 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left: Inputs */}
         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-base font-bold text-[#0B192C]">Plan Privado · PPR e Inversión</h3>
-              <p className="text-xs text-slate-500">Simulación flexible con bono y cargos reales</p>
-            </div>
-            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-[#8F651D]">
-              {result.horizonYears} años
-            </span>
+          <div className="border-b border-slate-100 pb-3">
+            <h3 className="text-base font-bold text-[#0B192C]">Plan Privado · PPR e Inversión</h3>
+            <p className="text-xs text-slate-500">Simulación flexible con bono y cargos reales</p>
           </div>
 
           {/* ¿Qué objetivo buscas con tu plan? (estilo tarjetas con explicación contextual) */}
