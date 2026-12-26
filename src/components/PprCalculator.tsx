@@ -171,23 +171,32 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
   const whatsappShareUrl = useMemo(() => {
     const modeLabel =
       input.strategyMode === 'solo_capital'
-        ? `Solo capital inicial (${formatMXN(input.initialCapital)}) sin volver a aportar`
+        ? `Solo capital inicial de ${formatMXN(input.initialCapital)} (sin volver a aportar hasta los ${input.retirementAge} años)`
         : hasBridgeTramo
-        ? `${formatMXN(input.periodicContribution)} (${input.frequency}) durante ${result.effectiveContributionYears} años (hasta los ${result.contribEndAge}) y dejar invertido hasta los ${input.retirementAge}`
+        ? `${formatMXN(input.periodicContribution)} (${input.frequency}) durante ${result.effectiveContributionYears} años (hasta los ${result.contribEndAge}) y dejar el capital invertido hasta los ${input.retirementAge} años`
         : `${formatMXN(input.periodicContribution)} (${input.frequency}) hasta los ${input.retirementAge} años`;
 
     const msg = [
-      `Hola, te comparto mi simulación de retiro en Asesur (${clientName}):`,
-      `• Objetivo: ${activeObjective.title} (${activeObjective.sub})`,
-      `• Edad actual: ${input.currentAge} años → Retiro: ${input.retirementAge} años`,
-      `• Estrategia: ${modeLabel}`,
-      `• Capital proyectado aprox. (${result.returnLowPct}%–${result.returnHighPct}%): ${formatMXN(result.finalNominalLow)} – ${formatMXN(result.finalNominalHigh)}`,
-      `• Equivaldría hoy a: ${formatMXN(result.finalRealLow)} – ${formatMXN(result.finalRealHigh)}`,
+      `Hola Gerardo Reyes, acabo de realizar mi simulación de retiro en tu portal de Asesur y me gustaría revisarla contigo. Te comparto mis datos:`,
+      ``,
+      `*Mi perfil y objetivo*`,
+      `• Edad actual: ${input.currentAge} años | Retiro deseado: ${input.retirementAge} años`,
+      `• Objetivo fiscal: ${activeObjective.title} (${activeObjective.sub})`,
+      ``,
+      `*Mi estrategia*`,
+      `• Plan: ${modeLabel}`,
+      `• Aportación total estimada: ${formatMXN(result.totalContributedNominal)}`,
+      ``,
+      `*Resultados estimados (${result.returnLowPct}% – ${result.returnHighPct}% anual)*`,
+      `• Capital proyectado al retiro: ${formatMXN(result.finalNominalLow)} – ${formatMXN(result.finalNominalHigh)}`,
+      `• Poder adquisitivo hoy: ${formatMXN(result.finalRealLow)} – ${formatMXN(result.finalRealHigh)}`,
       `• Renta mensual estimada hoy: ${formatMXN(result.monthlyAnnuityTodayLow)} – ${formatMXN(result.monthlyAnnuityTodayHigh)}/mes`,
+      ``,
+      `¿Cuándo podríamos agendar una breve llamada para revisar cómo estructurarlo?`,
     ].join('\n');
 
     return `https://wa.me/529811328190?text=${encodeURIComponent(msg)}`;
-  }, [input, result, clientName, hasBridgeTramo, activeObjective]);
+  }, [input, result, hasBridgeTramo, activeObjective]);
 
   const strategyModes: Array<{ id: PprStrategyMode; title: string; subtitle: string }> = [
     {
@@ -629,7 +638,7 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                     className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
-                    Compartir por WhatsApp
+                    Revisar con Gerardo por WhatsApp
                   </a>
                 </div>
               </div>
