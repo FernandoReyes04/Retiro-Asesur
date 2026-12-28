@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Menu,
   X,
+  RotateCcw,
 } from 'lucide-react';
 import { GuidePage, IndicatorsPage } from './components/InfoPortal';
 import { Ley97Calculator } from './components/Ley97Calculator';
@@ -46,6 +47,7 @@ export function App() {
   const clientName = 'Cliente Asesur';
   const advisorName = 'Gerardo Reyes';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [simResetKey, setSimResetKey] = useState(0);
   const [pprPreset, setPprPreset] = useState<{
     monthly: number;
     currentAge: number;
@@ -534,19 +536,22 @@ export function App() {
           <AboutMeSection advisorName={advisorName} onSelectTab={openSimulatorWithTab} />
         )}
 
-        {/* PANTALLA 3: SIMULADOR (EXTENDIDO · 100% DEDICADO) */}
-        {route === 'simulador' && (
-          <section className="space-y-4 sm:space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 no-print">
-              <div>
-                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#C9963B]">
-                  Simulador Integral de Retiro · Asesur
-                </p>
-                <h1 className="font-display text-2xl sm:text-4xl text-[#0B192C] mt-0.5">
-                  {tabMeta[activeTab].label}
-                </h1>
-              </div>
+        {/* PANTALLA 3: SIMULADOR (SIEMPRE MONTADO PARA CONSERVAR DATOS AL CAMBIAR DE PESTAÑA O SECCIÓN) */}
+        <section
+          key={simResetKey}
+          className={route === 'simulador' ? 'space-y-4 sm:space-y-6' : 'hidden'}
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 no-print">
+            <div>
+              <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#C9963B]">
+                Simulador Integral de Retiro · Asesur
+              </p>
+              <h1 className="font-display text-2xl sm:text-4xl text-[#0B192C] mt-0.5">
+                {tabMeta[activeTab].label}
+              </h1>
+            </div>
 
+            <div className="flex flex-wrap items-center gap-2">
               {/* Segmented Tab Control */}
               <div className="hidden md:inline-flex p-1 rounded-2xl bg-slate-200/70 border border-slate-200 gap-1">
                 {(['ppr', 'ley97'] as SimulatorTab[]).map((tab) => {
@@ -568,19 +573,32 @@ export function App() {
                   );
                 })}
               </div>
-            </div>
 
-            {activeTab === 'ley97' && (
-              <Ley97Calculator
-                clientName={clientName}
-                onTransferToPpr={handleTransferToPpr}
-              />
-            )}
-            {activeTab === 'ppr' && (
-              <PprCalculator clientName={clientName} externalPreset={pprPreset} />
-            )}
-          </section>
-        )}
+              <button
+                type="button"
+                onClick={() => {
+                  setPprPreset(null);
+                  setSimResetKey((k) => k + 1);
+                }}
+                title="Reiniciar ambos simuladores para un nuevo cliente"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-600 hover:text-[#0B192C] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Nuevo cliente</span>
+              </button>
+            </div>
+          </div>
+
+          <div className={activeTab === 'ley97' ? 'block' : 'hidden'}>
+            <Ley97Calculator
+              clientName={clientName}
+              onTransferToPpr={handleTransferToPpr}
+            />
+          </div>
+          <div className={activeTab === 'ppr' ? 'block' : 'hidden'}>
+            <PprCalculator clientName={clientName} externalPreset={pprPreset} />
+          </div>
+        </section>
 
         {/* PANTALLA 4: GUÍA DEL RETIRO (EXTENDIDA) */}
         {route === 'guia' && <GuidePage onSelectTab={openSimulatorWithTab} />}
