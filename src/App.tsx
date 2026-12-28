@@ -57,7 +57,12 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(parseHashRoute());
+      const next = parseHashRoute();
+      setRoute(next);
+      if (next === 'inicio') {
+        setPprPreset(null);
+        setSimResetKey((k) => k + 1);
+      }
       setMobileMenuOpen(false);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     };
@@ -66,6 +71,10 @@ export function App() {
   }, []);
 
   const navigateTo = (target: PageRoute) => {
+    if (target === 'inicio') {
+      setPprPreset(null);
+      setSimResetKey((k) => k + 1);
+    }
     const nextHash = target === 'inicio' ? '#/' : `#/${target}`;
     if (window.location.hash !== nextHash) {
       window.location.hash = nextHash;
@@ -551,41 +560,26 @@ export function App() {
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Segmented Tab Control */}
-              <div className="hidden md:inline-flex p-1 rounded-2xl bg-slate-200/70 border border-slate-200 gap-1">
-                {(['ppr', 'ley97'] as SimulatorTab[]).map((tab) => {
-                  const active = activeTab === tab;
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setActiveTab(tab)}
-                      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-white text-[#0B192C] shadow-xs'
-                          : 'text-slate-600 hover:text-[#0B192C]'
-                      }`}
-                    >
-                      {tabMeta[tab].icon}
-                      <span>{tabMeta[tab].short}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPprPreset(null);
-                  setSimResetKey((k) => k + 1);
-                }}
-                title="Reiniciar ambos simuladores para un nuevo cliente"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-600 hover:text-[#0B192C] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Nuevo cliente</span>
-              </button>
+            {/* Segmented Tab Control */}
+            <div className="hidden md:inline-flex p-1 rounded-2xl bg-slate-200/70 border border-slate-200 gap-1">
+              {(['ppr', 'ley97'] as SimulatorTab[]).map((tab) => {
+                const active = activeTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setActiveTab(tab)}
+                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-[#0B192C] shadow-xs'
+                        : 'text-slate-600 hover:text-[#0B192C]'
+                    }`}
+                  >
+                    {tabMeta[tab].icon}
+                    <span>{tabMeta[tab].short}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -597,6 +591,22 @@ export function App() {
           </div>
           <div className={activeTab === 'ppr' ? 'block' : 'hidden'}>
             <PprCalculator clientName={clientName} externalPreset={pprPreset} />
+          </div>
+
+          {/* Ícono discreto hasta abajo de la calculadora para limpiar todos los campos */}
+          <div className="pt-2 flex justify-end no-print">
+            <button
+              type="button"
+              onClick={() => {
+                setPprPreset(null);
+                setSimResetKey((k) => k + 1);
+              }}
+              title="Restablecer campos del simulador"
+              aria-label="Restablecer campos del simulador"
+              className="p-2 rounded-lg text-slate-400 hover:text-[#0B192C] hover:bg-slate-200/60 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
           </div>
         </section>
 
