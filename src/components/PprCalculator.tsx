@@ -11,6 +11,7 @@ import {
   GitBranch,
   Award,
   HelpCircle,
+  RotateCcw,
 } from 'lucide-react';
 import {
   PprFiscalRegime,
@@ -32,6 +33,7 @@ interface PprCalculatorProps {
     retirementAge: number;
     nonce: number;
   } | null;
+  onReset?: () => void;
 }
 
 const OBJECTIVE_OPTIONS: Array<{
@@ -83,6 +85,7 @@ const HISTORICAL_RETURNS = [
 export const PprCalculator: React.FC<PprCalculatorProps> = ({
   clientName,
   externalPreset,
+  onReset,
 }) => {
   const [input, setInput] = useState<PprInput>({
     clientName,
@@ -592,15 +595,29 @@ export const PprCalculator: React.FC<PprCalculatorProps> = ({
                 )}
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={input.growWithInflation}
-                  onChange={(e) => update('growWithInflation', e.target.checked)}
-                  className="accent-[#0B192C]"
-                />
-                Ajustar ahorro cada año con inflación ({input.inflationRate}%)
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={input.growWithInflation}
+                    onChange={(e) => update('growWithInflation', e.target.checked)}
+                    className="accent-[#0B192C]"
+                  />
+                  Ajustar ahorro cada año con inflación ({input.inflationRate}%)
+                </label>
+
+                {onReset && (
+                  <button
+                    type="button"
+                    onClick={onReset}
+                    title="Limpiar todos los campos"
+                    aria-label="Limpiar todos los campos"
+                    className="no-print p-1.5 rounded-lg text-slate-400 hover:text-[#0B192C] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

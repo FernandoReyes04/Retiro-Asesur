@@ -12,7 +12,6 @@ import {
   MessageCircle,
   Menu,
   X,
-  RotateCcw,
 } from 'lucide-react';
 import { GuidePage, IndicatorsPage } from './components/InfoPortal';
 import { Ley97Calculator } from './components/Ley97Calculator';
@@ -55,11 +54,16 @@ export function App() {
     nonce: number;
   } | null>(null);
 
+  const resetSimulators = () => {
+    setPprPreset(null);
+    setSimResetKey((k) => k + 1);
+  };
+
   useEffect(() => {
     const onHashChange = () => {
-      const next = parseHashRoute();
-      setRoute(next);
-      if (next === 'inicio') {
+      const nextRoute = parseHashRoute();
+      setRoute(nextRoute);
+      if (nextRoute === 'inicio') {
         setPprPreset(null);
         setSimResetKey((k) => k + 1);
       }
@@ -72,8 +76,7 @@ export function App() {
 
   const navigateTo = (target: PageRoute) => {
     if (target === 'inicio') {
-      setPprPreset(null);
-      setSimResetKey((k) => k + 1);
+      resetSimulators();
     }
     const nextHash = target === 'inicio' ? '#/' : `#/${target}`;
     if (window.location.hash !== nextHash) {
@@ -587,26 +590,15 @@ export function App() {
             <Ley97Calculator
               clientName={clientName}
               onTransferToPpr={handleTransferToPpr}
+              onReset={resetSimulators}
             />
           </div>
           <div className={activeTab === 'ppr' ? 'block' : 'hidden'}>
-            <PprCalculator clientName={clientName} externalPreset={pprPreset} />
-          </div>
-
-          {/* Ícono discreto hasta abajo de la calculadora para limpiar todos los campos */}
-          <div className="pt-2 flex justify-end no-print">
-            <button
-              type="button"
-              onClick={() => {
-                setPprPreset(null);
-                setSimResetKey((k) => k + 1);
-              }}
-              title="Restablecer campos del simulador"
-              aria-label="Restablecer campos del simulador"
-              className="p-2 rounded-lg text-slate-400 hover:text-[#0B192C] hover:bg-slate-200/60 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
+            <PprCalculator
+              clientName={clientName}
+              externalPreset={pprPreset}
+              onReset={resetSimulators}
+            />
           </div>
         </section>
 

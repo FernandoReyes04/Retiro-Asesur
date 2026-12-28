@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Target,
+  RotateCcw,
 } from 'lucide-react';
 import { AFORE_LIST } from '../engine/mexicoParams';
 import {
@@ -21,11 +22,13 @@ import { NumericInput } from './NumericInput';
 interface Ley97CalculatorProps {
   clientName: string;
   onTransferToPpr: (suggestedMonthly: number, currentAge: number, retirementAge: number) => void;
+  onReset?: () => void;
 }
 
 export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
   clientName,
   onTransferToPpr,
+  onReset,
 }) => {
   const [input, setInput] = useState<Ley97Input>({
     clientName,
@@ -273,19 +276,33 @@ export const Ley97Calculator: React.FC<Ley97CalculatorProps> = ({
             </div>
           )}
 
-          {/* Avanzado */}
+          {/* Avanzado + ícono discreto de limpieza */}
           <div className="pt-2 border-t border-slate-100 no-print">
-            <button
-              type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="w-full flex items-center justify-between text-xs font-semibold text-slate-500 hover:text-[#0B192C] cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                Rendimientos, inflación y ahorro voluntario
-              </span>
-              {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="flex-1 flex items-center justify-between text-xs font-semibold text-slate-500 hover:text-[#0B192C] cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Rendimientos, inflación y ahorro voluntario
+                </span>
+                {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+
+              {onReset && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  title="Limpiar todos los campos"
+                  aria-label="Limpiar todos los campos"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#0B192C] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
             {showAdvanced && (
               <div className="mt-4 grid grid-cols-2 gap-3">
